@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminAbstractController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminEmailTemplateController;
+use App\Http\Controllers\Admin\AdminParticipantController;
 use App\Http\Controllers\Admin\AdminPaymentController;
 use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\AdminSettingController;
@@ -75,14 +76,14 @@ Route::middleware('auth')->group(function () {
             Route::get('/abstracts/{abstract}/edit', [ParticipantAbstractController::class, 'edit'])->name('abstracts.edit');
             Route::put('/abstracts/{abstract}', [ParticipantAbstractController::class, 'update'])->name('abstracts.update');
             Route::get('/abstracts/{abstract}/download', [ParticipantAbstractController::class, 'download'])->name('abstracts.download');
+            Route::get('/abstracts/{abstract}/history', [ParticipantAbstractController::class, 'history'])->name('abstracts.history');
+            Route::get('/abstracts/{abstract}/logs/{log}/download', [ParticipantAbstractController::class, 'downloadVersion'])->name('abstracts.version-download');
 
             // Payments & Receipts
             Route::get('/payments', [ParticipantPaymentController::class, 'index'])->name('payments.index');
             Route::post('/payments/initiate', [ParticipantPaymentController::class, 'initiate'])->name('payments.initiate');
             Route::get('/payments/callback/paystack', [ParticipantPaymentController::class, 'paystackCallback'])->name('payments.callback.paystack');
             Route::get('/payments/callback/zainpay', [ParticipantPaymentController::class, 'zainpayCallback'])->name('payments.callback.zainpay');
-            Route::get('/payments/{payment}/sandbox', [ParticipantPaymentController::class, 'sandbox'])->name('payments.sandbox');
-            Route::post('/payments/{payment}/sandbox', [ParticipantPaymentController::class, 'sandboxComplete'])->name('payments.sandbox.complete');
             Route::get('/payments/{payment}/receipt', [ParticipantPaymentController::class, 'receipt'])->name('payments.receipt');
 
             // Profile & Password
@@ -107,6 +108,7 @@ Route::middleware('auth')->group(function () {
                 Route::get('/abstracts/{abstract}', [AdminAbstractController::class, 'show'])->name('abstracts.show');
                 Route::post('/abstracts/{abstract}/review', [AdminAbstractController::class, 'review'])->name('abstracts.review');
                 Route::get('/abstracts/{abstract}/download', [AdminAbstractController::class, 'download'])->name('abstracts.download');
+                Route::get('/abstracts/{abstract}/logs/{log}/download', [AdminAbstractController::class, 'downloadVersion'])->name('abstracts.version-download');
             });
 
             // Payments
@@ -116,8 +118,13 @@ Route::middleware('auth')->group(function () {
                 Route::get('/payments/{payment}/proof', [AdminPaymentController::class, 'downloadProof'])->name('payments.proof');
             });
 
-            // User Management
+            // Admin & Staff Users + Separate Participants Page
             Route::middleware('permission:manage_users')->group(function () {
+                Route::get('/participants', [AdminParticipantController::class, 'index'])->name('participants.index');
+                Route::post('/participants', [AdminParticipantController::class, 'store'])->name('participants.store');
+                Route::put('/participants/{participant}', [AdminParticipantController::class, 'update'])->name('participants.update');
+                Route::delete('/participants/{participant}', [AdminParticipantController::class, 'destroy'])->name('participants.destroy');
+
                 Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
                 Route::post('/users', [AdminUserController::class, 'store'])->name('users.store');
                 Route::put('/users/{user}', [AdminUserController::class, 'update'])->name('users.update');

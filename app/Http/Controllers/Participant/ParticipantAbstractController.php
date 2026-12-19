@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Participant;
 
 use App\Http\Controllers\Controller;
+use App\Models\AbstractReviewLog;
 use App\Models\AbstractSubmission;
 use App\Services\ConferenceMailer;
 use Illuminate\Http\RedirectResponse;
@@ -68,11 +69,36 @@ class ParticipantAbstractController extends Controller
             'status' => 'pending',
         ]);
 
-        ConferenceMailer::sendTemplate('abstract_submitted', $request->user(), [
+        $emailSent = ConferenceMailer::sendTemplate('abstract_submitted', $request->user(), [
             'name' => $request->user()->name,
             'reference_code' => $submission->reference_code,
             'title' => $submission->title,
             'sub_theme' => $submission->sub_theme,
+        ]);
+
+        $submission->reviewLogs()->create([
+            'user_id' => $request->user()->id,
+            'action' => 'submitted',
+            'version_number' => 1,
+            'previous_status' => null,
+            'new_status' => 'pending',
+            'notes' => 'Initial abstract submission (v1) by author.',
+            'snapshot_title' => $submission->title,
+            'snapshot_sub_theme' => $submission->sub_theme,
+            'snapshot_abstract_text' => $submission->abstract_text,
+            'snapshot_keywords' => $submission->keywords,
+            'snapshot_file_path' => $submission->file_path,
+            'snapshot_filename' => $submission->original_filename,
+            'email_sent' => $emailSent,
+        ]);
+
+        ConferenceMailer::notifyAdmins('notify_on_abstract_submitted', 'admin_abstract_submitted', [
+            'author_name' => $request->user()->name,
+            'author_email' => $request->user()->email,
+            'reference_code' => $submission->reference_code,
+            'title' => $submission->title,
+            'sub_theme' => $submission->sub_theme,
+            'review_url' => route('admin.abstracts.show', $submission),
         ]);
 
         return redirect()->route('participant.abstracts.index')
@@ -120,13 +146,14 @@ class ParticipantAbstractController extends Controller
         ]);
 
         if ($request->hasFile('document')) {
-            if ($abstract->file_path) {
-                Storage::disk('public')->delete($abstract->file_path);
-            }
+            // Preserve previous uploaded file so historical versions remain downloadable in Review Logs
             $file = $request->file('document');
             $abstract->original_filename = $file->getClientOriginalName();
             $abstract->file_path = $file->store('abstracts', 'public');
         }
+
+        $previousStatus = $abstract->status;
+        $nextVersion = ((int) $abstract->reviewLogs()->max('version_number')) + 1;
 
         $abstract->fill([
             'title' => $validated['title'],
@@ -138,6 +165,32 @@ class ParticipantAbstractController extends Controller
             'word_count' => str_word_count(strip_tags($validated['abstract_text'])),
             'status' => 'pending',
         ])->save();
+
+        $abstract->reviewLogs()->create([
+            'user_id' => $request->user()->id,
+            'action' => 'resubmitted',
+            'version_number' => $nextVersion,
+            'previous_status' => $previousStatus,
+            'new_status' => 'pending',
+            'notes' => "Author updated and resubmitted the abstract (v{$nextVersion}).",
+            'snapshot_title' => $abstract->title,
+            'snapshot_sub_theme' => $abstract->sub_theme,
+            'snapshot_abstract_text' => $abstract->abstract_text,
+            'snapshot_keywords' => $abstract->keywords,
+            'snapshot_file_path' => $abstract->file_path,
+            'snapshot_filename' => $abstract->original_filename,
+            'email_sent' => false,
+        ]);
+
+        ConferenceMailer::notifyAdmins('notify_on_abstract_resubmitted', 'admin_abstract_resubmitted', [
+            'author_name' => $request->user()->name,
+            'author_email' => $request->user()->email,
+            'reference_code' => $abstract->reference_code,
+            'version' => 'v' . $nextVersion,
+            'title' => $abstract->title,
+            'sub_theme' => $abstract->sub_theme,
+            'review_url' => route('admin.abstracts.show', $abstract),
+        ]);
 
         return redirect()->route('participant.abstracts.index')
             ->with('success', "Abstract {$abstract->reference_code} updated and resubmitted for review.");
@@ -154,5 +207,31 @@ class ParticipantAbstractController extends Controller
         }
 
         return Storage::disk('public')->download($abstract->file_path, $abstract->original_filename ?? 'abstract-document');
+    }
+
+    public function history(Request $request, AbstractSubmission $abstract): View
+    {
+        if ($abstract->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        $abstract->load(['reviewLogs.actor.role']);
+
+        return view('participant.abstracts.history', compact('abstract'));
+    }
+
+    public function downloadVersion(Request $request, AbstractSubmission $abstract, AbstractReviewLog $log): StreamedResponse
+    {
+        if ($abstract->user_id !== $request->user()->id || $log->abstract_submission_id !== $abstract->id) {
+            abort(403);
+        }
+
+        if (! $log->snapshot_file_path || ! Storage::disk('public')->exists($log->snapshot_file_path)) {
+            abort(404, 'Version file not found.');
+        }
+
+        $prefix = $log->version_number ? "v{$log->version_number}-" : '';
+
+        return Storage::disk('public')->download($log->snapshot_file_path, $prefix . ($log->snapshot_filename ?? 'abstract-version'));
     }
 }

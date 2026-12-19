@@ -42,20 +42,20 @@
       <tbody>
         @forelse($payments as $pay)
           <tr>
-            <td>
+            <td class="col-nowrap">
               <strong>{{ $pay->reference }}</strong>
               @if($pay->gateway_reference)
                 <div style="font-size:0.78rem;color:var(--ink-500);">Gateway Ref: {{ $pay->gateway_reference }}</div>
               @endif
             </td>
-            <td>
+            <td class="col-nowrap">
               <strong>{{ $pay->user?->name }}</strong>
               <div style="font-size:0.8rem;color:var(--ink-500);">{{ $pay->user?->email }}</div>
             </td>
-            <td>{{ $pay->gatewayLabel() }}</td>
-            <td><strong>{{ $pay->formattedAmount() }}</strong></td>
-            <td><span class="badge badge-{{ $pay->status }}">{{ str_replace('_', ' ', $pay->status) }}</span></td>
-            <td style="white-space:nowrap;">
+            <td class="col-nowrap">{{ $pay->gatewayLabel() }}</td>
+            <td class="col-nowrap"><strong>{{ $pay->formattedAmount() }}</strong></td>
+            <td class="col-nowrap"><span class="badge badge-{{ $pay->status }}">{{ str_replace('_', ' ', $pay->status) }}</span></td>
+            <td class="col-nowrap">
               @if($pay->proof_path)
                 <a href="{{ route('admin.payments.proof', $pay) }}" class="btn btn-outline btn-sm">Receipt</a>
               @endif

@@ -3,11 +3,9 @@
 namespace App\Http\Controllers\Participant;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ParticipantProfileController extends Controller
@@ -16,27 +14,19 @@ class ParticipantProfileController extends Controller
     {
         return view('participant.profile', [
             'user' => $request->user(),
-            'categories' => User::CATEGORIES,
-            'hasPaid' => $request->user()->hasPaidRegistration(),
+            'categoryInfo' => $request->user()->categoryInfo(),
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        $user = $request->user();
-
-        $rules = [
+        $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'max:40'],
             'affiliation' => ['required', 'string', 'max:200'],
-        ];
+        ]);
 
-        if (! $user->hasPaidRegistration()) {
-            $rules['participant_category'] = ['required', Rule::in(array_keys(User::CATEGORIES))];
-        }
-
-        $validated = $request->validate($rules);
-        $user->update($validated);
+        $request->user()->update($validated);
 
         return back()->with('success', 'Your participant profile has been updated.');
     }

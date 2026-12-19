@@ -70,4 +70,92 @@
     @endif
   </div>
 </div>
+
+<!-- Review History & Audit Logs -->
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+    <h2 class="card-title" style="margin:0;">Review Logs ({{ $abstract->reviewLogs->count() }})</h2>
+    <span style="font-size:0.82rem;color:var(--ink-500);">Chronological audit trail of submissions and editorial decisions</span>
+  </div>
+
+  @if($abstract->reviewLogs->isEmpty())
+    <p style="color:var(--ink-500);font-size:0.9rem;">No review activity logged yet for this abstract.</p>
+  @else
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Actor</th>
+            <th>Action &amp; Transition</th>
+            <th>Notes / Comments</th>
+            <th>Notification</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach($abstract->reviewLogs as $log)
+            <tr>
+              <td style="white-space:nowrap;font-size:0.84rem;">
+                <strong>{{ $log->created_at->format('d M Y') }}</strong>
+                <div style="color:var(--ink-500);font-size:0.78rem;">{{ $log->created_at->format('h:i A') }}</div>
+              </td>
+              <td>
+                <strong>{{ $log->actor?->name ?? 'System' }}</strong>
+                @if($log->actor?->role)
+                  <div style="font-size:0.76rem;color:var(--ink-500);">{{ $log->actor->role->name }}</div>
+                @endif
+              </td>
+              <td class="col-nowrap">
+                @if($log->version_number)
+                  <span class="badge badge-neutral" style="margin-right:4px;">v{{ $log->version_number }}</span>
+                @endif
+                <span class="badge badge-{{ $log->new_status }}">{{ $log->actionLabel() }}</span>
+                @if($log->previous_status && $log->previous_status !== $log->new_status)
+                  <div style="font-size:0.76rem;color:var(--ink-500);margin-top:4px;">
+                    {{ str_replace('_', ' ', $log->previous_status) }} &rarr; {{ str_replace('_', ' ', $log->new_status) }}
+                  </div>
+                @endif
+              </td>
+              <td style="font-size:0.88rem;color:var(--ink-700);">
+                <div>{{ $log->notes ?: '—' }}</div>
+                @if($log->hasSnapshot())
+                  <details style="margin-top:6px;">
+                    <summary style="cursor:pointer;font-size:0.8rem;font-weight:700;color:var(--brand-primary);">
+                      View v{{ $log->version_number }} Snapshot
+                    </summary>
+                    <div style="margin-top:6px;padding:10px;border-radius:8px;background:#f8faf9;border:1px solid var(--border);font-size:0.82rem;">
+                      @if($log->snapshot_title)
+                        <div><strong>Title:</strong> {{ $log->snapshot_title }}</div>
+                      @endif
+                      @if($log->snapshot_keywords)
+                        <div><strong>Keywords:</strong> {{ $log->snapshot_keywords }}</div>
+                      @endif
+                      @if($log->snapshot_abstract_text)
+                        <div style="white-space:pre-line;margin-top:6px;color:var(--ink-700);">{{ $log->snapshot_abstract_text }}</div>
+                      @endif
+                    </div>
+                  </details>
+                @endif
+                @if($log->snapshot_file_path)
+                  <div style="margin-top:6px;">
+                    <a href="{{ route('admin.abstracts.version-download', [$abstract, $log]) }}" class="btn btn-outline btn-sm">
+                      Download v{{ $log->version_number }} ({{ $log->snapshot_filename }})
+                    </a>
+                  </div>
+                @endif
+              </td>
+              <td style="white-space:nowrap;">
+                @if($log->email_sent)
+                  <span class="badge badge-approved">Email Sent</span>
+                @else
+                  <span class="badge badge-neutral">No Email</span>
+                @endif
+              </td>
+            </tr>
+          @endforeach
+        </tbody>
+      </table>
+    </div>
+  @endif
+</div>
 @endsection

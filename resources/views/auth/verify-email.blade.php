@@ -16,7 +16,8 @@
   </form>
 
   <p class="form-hint" style="margin-top:14px;text-align:center;">
-    Testing locally with Mailer set to <code>log</code>? Check <code>storage/logs/laravel.log</code> for your verification link, or ask an Admin to verify your email from Users.
+    Didn't receive the email? Check your spam/junk folder, or contact us at
+    <a href="mailto:{{ $siteSettings['contact_email'] ?? 'fescon@mau.edu.ng' }}" style="color:var(--brand-primary);font-weight:600;">{{ $siteSettings['contact_email'] ?? 'fescon@mau.edu.ng' }}</a>.
   </p>
 </div>
 @endsection

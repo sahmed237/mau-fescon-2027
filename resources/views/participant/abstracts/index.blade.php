@@ -32,18 +32,19 @@
         <tbody>
           @foreach($abstracts as $abs)
             <tr>
-              <td>
+              <td class="col-nowrap">
                 <strong>{{ $abs->reference_code }}</strong>
                 <div style="font-size:0.78rem;color:var(--ink-500);">{{ $abs->created_at->format('d M Y') }}</div>
               </td>
-              <td>
+              <td class="col-wrap">
                 <strong>{{ $abs->title }}</strong>
                 <div style="font-size:0.82rem;color:var(--ink-500);">{{ $abs->sub_theme }}</div>
               </td>
-              <td>{{ $abs->word_count }}</td>
-              <td><span class="badge badge-{{ $abs->status }}">{{ $abs->statusLabel() }}</span></td>
+              <td class="col-nowrap">{{ $abs->word_count }}</td>
+              <td class="col-nowrap"><span class="badge badge-{{ $abs->status }}">{{ $abs->statusLabel() }}</span></td>
               <td style="font-size:0.86rem;color:var(--ink-700);">{{ $abs->reviewer_notes ?: '—' }}</td>
-              <td style="white-space:nowrap;">
+              <td class="col-nowrap">
+                <a href="{{ route('participant.abstracts.history', $abs) }}" class="btn btn-outline btn-sm">History</a>
                 @if(in_array($abs->status, ['pending', 'revision_requested'], true))
                   <a href="{{ route('participant.abstracts.edit', $abs) }}" class="btn btn-outline btn-sm">Edit</a>
                 @endif

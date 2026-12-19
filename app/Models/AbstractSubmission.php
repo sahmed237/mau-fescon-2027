@@ -65,6 +65,11 @@ class AbstractSubmission extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function reviewLogs(): HasMany
+    {
+        return $this->hasMany(AbstractReviewLog::class)->latest();
+    }
+
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? ucfirst($this->status);

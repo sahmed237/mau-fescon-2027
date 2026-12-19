@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Mail\TemplateMailable;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -14,8 +15,21 @@ class AdminSettingController extends Controller
 {
     public function index(): View
     {
+        $settings = Setting::allCached();
+        $adminStaff = User::with('role')
+            ->whereHas('role', fn ($r) => $r->where('slug', '!=', 'participant'))
+            ->orderBy('name')
+            ->get();
+
+        $selectedNotifyIds = json_decode((string) ($settings['notify_admin_user_ids'] ?? '[]'), true);
+        if (! is_array($selectedNotifyIds)) {
+            $selectedNotifyIds = [];
+        }
+
         return view('admin.settings.index', [
-            'settings' => Setting::allCached(),
+            'settings' => $settings,
+            'adminStaff' => $adminStaff,
+            'selectedNotifyIds' => array_map('intval', $selectedNotifyIds),
         ]);
     }
 
@@ -122,6 +136,23 @@ class AdminSettingController extends Controller
             Setting::setValue('bank_account_number', $request->input('bank_account_number'), 'bank');
 
             return back()->with('success', 'Bank transfer settings saved.');
+        }
+
+        if ($section === 'notifications') {
+            $validated = $request->validate([
+                'notify_admin_user_ids' => ['nullable', 'array'],
+                'notify_admin_user_ids.*' => ['integer', 'exists:users,id'],
+            ]);
+
+            $ids = array_values(array_unique(array_map('intval', $validated['notify_admin_user_ids'] ?? [])));
+
+            Setting::setValue('notify_admin_user_ids', json_encode($ids), 'notifications');
+            Setting::setValue('notify_contact_email', $request->boolean('notify_contact_email'), 'notifications');
+            Setting::setValue('notify_on_abstract_submitted', $request->boolean('notify_on_abstract_submitted'), 'notifications');
+            Setting::setValue('notify_on_abstract_resubmitted', $request->boolean('notify_on_abstract_resubmitted'), 'notifications');
+            Setting::setValue('notify_on_payment_received', $request->boolean('notify_on_payment_received'), 'notifications');
+
+            return back()->with('success', 'Admin & reviewer notification preferences saved.');
         }
 
         return back();

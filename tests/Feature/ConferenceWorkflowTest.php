@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Notifications\VerifyConferenceEmail;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -68,7 +69,12 @@ class ConferenceWorkflowTest extends TestCase
         $this->actingAs($user->fresh())->get('/participant/abstracts')->assertOk();
         $this->actingAs($user->fresh())->get('/participant/profile')->assertOk();
 
-        // 3. Submit abstract -> triggers Abstract Submitted email
+        // 3. Configure Option B: select reviewer to receive admin/reviewer alerts
+        $admin = User::where('email', 'admin@mau.edu.ng')->firstOrFail();
+        $reviewer = User::where('email', 'reviewer@mau.edu.ng')->firstOrFail();
+        Setting::setValue('notify_admin_user_ids', json_encode([$reviewer->id]), 'notifications');
+
+        // Submit abstract (v1) -> triggers author confirmation AND selected reviewer alert
         $this->actingAs($user->fresh())->post('/participant/abstracts', [
             'title' => 'Climate-Resilient Urban Drainage Systems in Yola',
             'sub_theme' => AbstractSubmission::SUB_THEMES[2],
@@ -80,11 +86,25 @@ class ConferenceWorkflowTest extends TestCase
 
         $abstract = AbstractSubmission::where('user_id', $user->id)->firstOrFail();
         $this->assertSame('pending', $abstract->status);
+        $this->assertSame(1, $abstract->reviewLogs()->first()->version_number);
         Mail::assertSent(TemplateMailable::class, fn ($m) => str_contains($m->emailSubject, $abstract->reference_code));
+        Mail::assertSent(TemplateMailable::class, fn ($m) => $m->hasTo('reviewer@mau.edu.ng') && str_contains($m->emailSubject, 'New Abstract Submitted'));
+
+        // Participant updates abstract (v2) -> preserves v1 & logs v2 snapshot, alerts selected reviewer
+        $this->actingAs($user->fresh())->put(route('participant.abstracts.update', $abstract), [
+            'title' => 'Climate-Resilient Urban Drainage Systems in Yola (Revised)',
+            'sub_theme' => AbstractSubmission::SUB_THEMES[2],
+            'co_authors' => 'Prof. M. Adamu',
+            'affiliation' => 'Modibbo Adama University, Yola',
+            'abstract_text' => str_repeat('Updated resilient drainage modeling and flood mitigation strategies for Adamawa State. ', 4),
+            'keywords' => 'Climate resilience, Urban drainage, Flood mitigation',
+        ])->assertRedirect(route('participant.abstracts.index'));
+
+        $this->assertSame(2, $abstract->reviewLogs()->max('version_number'));
+        $this->actingAs($user->fresh())->get(route('participant.abstracts.history', $abstract))->assertOk()->assertSee('v2')->assertSee('v1');
+        Mail::assertSent(TemplateMailable::class, fn ($m) => $m->hasTo('reviewer@mau.edu.ng') && str_contains($m->emailSubject, 'v2'));
 
         // 4. Admin reviews & approves abstract -> triggers Abstract Approved email
-        $admin = User::where('email', 'admin@mau.edu.ng')->firstOrFail();
-
         $this->actingAs($admin)->get('/admin')->assertOk();
         $this->actingAs($admin)->get('/admin/abstracts')->assertOk()->assertSee($abstract->reference_code);
         $this->actingAs($admin)->post(route('admin.abstracts.review', $abstract), [
@@ -93,18 +113,36 @@ class ConferenceWorkflowTest extends TestCase
         ])->assertRedirect(route('admin.abstracts.show', $abstract));
 
         $this->assertSame('approved', $abstract->fresh()->status);
+        $this->assertSame(3, $abstract->reviewLogs()->count());
+        $this->actingAs($admin)->get(route('admin.abstracts.show', $abstract))->assertOk()->assertSee('Review Logs (3)');
         Mail::assertSent(TemplateMailable::class, fn ($m) => str_contains($m->emailSubject, 'Abstract Approved'));
 
-        // 5. Participant initiates Paystack payment & completes sandbox -> receipt page works
+        // 5. Participant initiates ZainPay live checkout & verifies via callback -> receipt page works
+        Setting::setValue('zainpay_mode', 'live', 'zainpay');
+        Setting::setValue('zainpay_private_key', 'live-zainpay-token', 'zainpay', true);
+        Setting::setValue('zainpay_zainbox_code', 'MAU_FES_01', 'zainpay');
+
+        Http::fake([
+            'https://api.zainpay.ng/zainbox/card/initialize/payment' => Http::response([
+                'code' => '00',
+                'description' => 'successful',
+                'data' => 'https://checkout.zainpay.ng/pay?reference=test-checkout',
+            ], 200),
+            'https://api.zainpay.ng/virtual-account/wallet/transaction/verify/*' => Http::response([
+                'code' => '00',
+                'data' => ['paymentStatus' => 'success', 'txnRef' => 'ZP-123'],
+            ], 200),
+        ]);
+
         $payInit = $this->actingAs($user->fresh())->post('/participant/payments/initiate', [
-            'gateway' => 'paystack',
+            'gateway' => 'zainpay',
         ]);
         $payment = Payment::where('user_id', $user->id)->firstOrFail();
-        $payInit->assertRedirect(route('participant.payments.sandbox', $payment));
+        $payInit->assertRedirect('https://checkout.zainpay.ng/pay?reference=test-checkout');
 
-        $this->actingAs($user->fresh())->post(route('participant.payments.sandbox.complete', $payment), [
-            'action' => 'success',
-        ])->assertRedirect(route('participant.payments.index'));
+        $this->actingAs($user->fresh())
+            ->get(route('participant.payments.callback.zainpay', ['reference' => $payment->reference]))
+            ->assertRedirect(route('participant.payments.index'));
 
         $this->assertSame('paid', $payment->fresh()->status);
         $this->actingAs($user->fresh())->get(route('participant.payments.receipt', $payment))->assertOk()->assertSee($payment->reference);
@@ -143,6 +181,7 @@ class ConferenceWorkflowTest extends TestCase
         $this->assertGuest();
 
         // Admin modules accessible
+        $this->actingAs($admin)->get('/admin/participants')->assertOk();
         $this->actingAs($admin)->get('/admin/users')->assertOk();
         $this->actingAs($admin)->get('/admin/roles')->assertOk();
         $this->actingAs($admin)->get('/admin/settings')->assertOk();

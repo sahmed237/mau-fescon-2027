@@ -39,18 +39,18 @@
       <tbody>
         @forelse($abstracts as $abs)
           <tr>
-            <td><strong>{{ $abs->reference_code }}</strong><br><span style="font-size:0.78rem;color:var(--ink-500);">{{ $abs->created_at->format('d M Y') }}</span></td>
-            <td>
+            <td class="col-nowrap"><strong>{{ $abs->reference_code }}</strong><br><span style="font-size:0.78rem;color:var(--ink-500);">{{ $abs->created_at->format('d M Y') }}</span></td>
+            <td class="col-nowrap">
               <strong>{{ $abs->user?->name }}</strong>
               <div style="font-size:0.8rem;color:var(--ink-500);">{{ $abs->user?->email }}</div>
             </td>
-            <td>
+            <td class="col-wrap">
               <strong>{{ $abs->title }}</strong>
               <div style="font-size:0.8rem;color:var(--ink-500);">{{ $abs->sub_theme }}</div>
             </td>
-            <td>{{ $abs->word_count }}</td>
-            <td><span class="badge badge-{{ $abs->status }}">{{ $abs->statusLabel() }}</span></td>
-            <td>
+            <td class="col-nowrap">{{ $abs->word_count }}</td>
+            <td class="col-nowrap"><span class="badge badge-{{ $abs->status }}">{{ $abs->statusLabel() }}</span></td>
+            <td class="col-nowrap">
               <a href="{{ route('admin.abstracts.show', $abs) }}" class="btn btn-primary btn-sm">Review</a>
             </td>
           </tr>

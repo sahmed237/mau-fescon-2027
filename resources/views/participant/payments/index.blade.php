@@ -59,7 +59,7 @@
       <div class="card">
         <span class="badge badge-pending" style="margin-bottom:10px;">Manual Verification</span>
         <h3 class="card-title">Direct Bank Transfer</h3>
-        <div style="font-size:0.86rem;background:#f8faf9;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:14px;">
+        <div style="font-size:0.86rem;background:var(--bg-subtle);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:14px;">
           <div><strong>Bank:</strong> {{ $siteSettings['bank_name'] }}</div>
           <div><strong>Account Name:</strong> {{ $siteSettings['bank_account_name'] }}</div>
           <div><strong>Account No:</strong> <code>{{ $siteSettings['bank_account_number'] }}</code></div>

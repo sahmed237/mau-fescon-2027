@@ -6,6 +6,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class PaymentGatewayService
 {
@@ -23,35 +24,49 @@ class PaymentGatewayService
 
         $amountInSubunit = (int) round((float) $payment->amount * 100);
 
-        $response = Http::withToken($secretKey)
-            ->acceptJson()
-            ->timeout(20)
-            ->post('https://api.paystack.co/transaction/initialize', [
-                'email' => $user->email,
-                'amount' => $amountInSubunit,
-                'currency' => $payment->currency,
-                'reference' => $payment->reference,
-                'callback_url' => $callbackUrl,
-                'metadata' => [
-                    'payment_id' => $payment->id,
-                    'user_id' => $user->id,
-                    'category' => $payment->category,
-                ],
+        try {
+            $response = Http::withToken($secretKey)
+                ->acceptJson()
+                ->timeout(20)
+                ->post('https://api.paystack.co/transaction/initialize', [
+                    'email' => $user->email,
+                    'amount' => $amountInSubunit,
+                    'currency' => $payment->currency,
+                    'reference' => $payment->reference,
+                    'callback_url' => $callbackUrl,
+                    'metadata' => [
+                        'payment_id' => $payment->id,
+                        'user_id' => $user->id,
+                        'category' => $payment->category,
+                    ],
+                ]);
+
+            if ($response->successful() && ($response->json('status') === true)) {
+                return [
+                    'ok' => true,
+                    'authorization_url' => $response->json('data.authorization_url'),
+                    'access_code' => $response->json('data.access_code'),
+                    'reference' => $response->json('data.reference'),
+                ];
+            }
+
+            Log::warning('Paystack initialize failed', [
+                'status' => $response->status(),
+                'body' => $response->body(),
             ]);
 
-        if ($response->successful() && ($response->json('status') === true)) {
             return [
-                'ok' => true,
-                'authorization_url' => $response->json('data.authorization_url'),
-                'access_code' => $response->json('data.access_code'),
-                'reference' => $response->json('data.reference'),
+                'ok' => false,
+                'message' => $response->json('message') ?? 'Unable to initialize Paystack transaction.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('Paystack initialize exception: ' . $e->getMessage());
+
+            return [
+                'ok' => false,
+                'message' => 'Could not connect to Paystack right now: ' . $e->getMessage(),
             ];
         }
-
-        return [
-            'ok' => false,
-            'message' => $response->json('message') ?? 'Unable to initialize Paystack transaction.',
-        ];
     }
 
     public function verifyPaystack(string $reference): array
@@ -96,33 +111,52 @@ class PaymentGatewayService
 
         $baseUrl = $mode === 'live' ? 'https://api.zainpay.ng' : 'https://sandbox.zainpay.ng';
 
-        $response = Http::withToken($privateKey)
-            ->acceptJson()
-            ->timeout(20)
-            ->post("{$baseUrl}/zainbox/card/initialize/payment", [
-                'amount' => number_format((float) $payment->amount, 2, '.', ''),
-                'txnRef' => $payment->reference,
-                'mobileNumber' => preg_replace('/\D+/', '', (string) ($user->phone ?: '08000000000')),
-                'zainboxCode' => $zainboxCode,
-                'emailAddress' => $user->email,
-                'callBackUrl' => $callbackUrl,
-                'allowRecurringPayment' => false,
-                'logoUrl' => asset('assets/conference-flier.jpg'),
+        try {
+            $response = Http::withToken($privateKey)
+                ->acceptJson()
+                ->timeout(20)
+                ->post("{$baseUrl}/zainbox/card/initialize/payment", [
+                    'amount' => (string) (int) round((float) $payment->amount),
+                    'txnRef' => $payment->reference,
+                    'mobileNumber' => preg_replace('/\D+/', '', (string) ($user->phone ?: '08000000000')),
+                    'zainboxCode' => $zainboxCode,
+                    'emailAddress' => $user->email,
+                    'callBackUrl' => $callbackUrl,
+                    'currencyCode' => $payment->currency ?: 'NGN',
+                    'paymentChannels' => ['card', 'bank_transfer'],
+                    'logoUrl' => asset('assets/conference-flier.jpg'),
+                ]);
+
+            $paymentUrl = $response->json('data');
+            if ($response->successful() && is_string($paymentUrl) && str_starts_with($paymentUrl, 'http')) {
+                return [
+                    'ok' => true,
+                    'authorization_url' => $paymentUrl,
+                    'reference' => $payment->reference,
+                ];
+            }
+
+            Log::warning('ZainPay initialize failed', [
+                'status' => $response->status(),
+                'body' => $response->body(),
             ]);
 
-        $paymentUrl = $response->json('data');
-        if ($response->successful() && is_string($paymentUrl) && str_starts_with($paymentUrl, 'http')) {
+            $errorDetail = $response->json('description')
+                ?? $response->json('message')
+                ?? ('ZainPay error (HTTP ' . $response->status() . '): ' . $response->body());
+
             return [
-                'ok' => true,
-                'authorization_url' => $paymentUrl,
-                'reference' => $payment->reference,
+                'ok' => false,
+                'message' => $errorDetail,
+            ];
+        } catch (\Throwable $e) {
+            Log::error('ZainPay initialize exception: ' . $e->getMessage());
+
+            return [
+                'ok' => false,
+                'message' => 'Could not connect to ZainPay right now: ' . $e->getMessage(),
             ];
         }
-
-        return [
-            'ok' => false,
-            'message' => $response->json('description') ?? $response->json('message') ?? 'Unable to initialize ZainPay transaction.',
-        ];
     }
 
     public function verifyZainpay(string $txnRef): array

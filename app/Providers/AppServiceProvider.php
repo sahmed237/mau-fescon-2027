@@ -39,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
                 $scheme = $settings['mail_encryption'] === 'ssl' ? 'smtps' : 'smtp';
                 Config::set('mail.mailers.smtp.scheme', $scheme);
             }
+            // Force IPv4 outbound socket (avoids 20s+ hangs on broken IPv6 routes) and cap timeout below PHP's 30s limit
+            Config::set('mail.mailers.smtp.source_ip', '0.0.0.0');
+            Config::set('mail.mailers.smtp.timeout', 15);
             if (! empty($settings['mail_from_address'])) {
                 Config::set('mail.from.address', $settings['mail_from_address']);
             }

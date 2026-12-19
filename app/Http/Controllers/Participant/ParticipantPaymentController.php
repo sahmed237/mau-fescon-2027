@@ -60,7 +60,7 @@ class ParticipantPaymentController extends Controller
                 ? $request->file('proof')->store('payment-proofs', 'public')
                 : null;
 
-            $user->payments()->create([
+            $bankPayment = $user->payments()->create([
                 'abstract_submission_id' => $approvedAbstract?->id,
                 'reference' => $reference,
                 'gateway' => 'bank_transfer',
@@ -71,6 +71,16 @@ class ParticipantPaymentController extends Controller
                 'status' => 'awaiting_verification',
                 'proof_path' => $proofPath,
                 'notes' => 'Submitted bank transfer proof for admin verification.',
+            ]);
+
+            ConferenceMailer::notifyAdmins('notify_on_payment_received', 'admin_payment_notification', [
+                'participant_name' => $user->name,
+                'participant_email' => $user->email,
+                'reference' => $bankPayment->reference,
+                'amount' => $bankPayment->formattedAmount(),
+                'gateway' => $bankPayment->gatewayLabel(),
+                'status' => 'Awaiting Verification',
+                'payments_url' => route('admin.payments.index'),
             ]);
 
             return redirect()->route('participant.payments.index')
@@ -93,7 +103,13 @@ class ParticipantPaymentController extends Controller
                 return redirect()->away($result['authorization_url']);
             }
 
-            return redirect()->route('participant.payments.sandbox', $payment)->with('warning', $result['message']);
+            $payment->update([
+                'status' => 'failed',
+                'notes' => $result['message'] ?? 'Paystack initialization failed.',
+            ]);
+
+            return redirect()->route('participant.payments.index')
+                ->with('error', $result['message'] ?? 'Unable to start Paystack payment.');
         }
 
         $result = $this->gatewayService->initializeZainpay($payment, $user, route('participant.payments.callback.zainpay', ['reference' => $payment->reference]));
@@ -101,7 +117,13 @@ class ParticipantPaymentController extends Controller
             return redirect()->away($result['authorization_url']);
         }
 
-        return redirect()->route('participant.payments.sandbox', $payment)->with('warning', $result['message']);
+        $payment->update([
+            'status' => 'failed',
+            'notes' => $result['message'] ?? 'ZainPay initialization failed.',
+        ]);
+
+        return redirect()->route('participant.payments.index')
+            ->with('error', $result['message'] ?? 'Unable to start ZainPay payment.');
     }
 
     public function paystackCallback(Request $request): RedirectResponse
@@ -142,33 +164,6 @@ class ParticipantPaymentController extends Controller
             ->with('error', 'ZainPay payment could not be verified: ' . ($verification['message'] ?? 'Unknown error'));
     }
 
-    public function sandbox(Request $request, Payment $payment): View
-    {
-        if ($payment->user_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        return view('participant.payments.sandbox', compact('payment'));
-    }
-
-    public function sandboxComplete(Request $request, Payment $payment): RedirectResponse
-    {
-        if ($payment->user_id !== $request->user()->id) {
-            abort(403);
-        }
-
-        if ($request->input('action') === 'fail') {
-            $payment->update(['status' => 'failed', 'notes' => 'Simulated test cancellation']);
-
-            return redirect()->route('participant.payments.index')->with('error', 'Test payment was cancelled.');
-        }
-
-        $this->markPaymentPaid($payment, 'TEST-' . strtoupper(Str::random(8)), ['sandbox' => true]);
-
-        return redirect()->route('participant.payments.index')
-            ->with('success', "Test payment confirmed via {$payment->gatewayLabel()}! Receipt Ref: {$payment->reference}");
-    }
-
     public function receipt(Request $request, Payment $payment): View
     {
         if ($payment->user_id !== $request->user()->id || $payment->status !== 'paid') {
@@ -200,6 +195,16 @@ class ParticipantPaymentController extends Controller
             'amount' => $payment->formattedAmount(),
             'gateway' => $payment->gatewayLabel(),
             'paid_at' => $payment->paid_at->format('d M Y, h:i A'),
+        ]);
+
+        ConferenceMailer::notifyAdmins('notify_on_payment_received', 'admin_payment_notification', [
+            'participant_name' => $payment->user->name,
+            'participant_email' => $payment->user->email,
+            'reference' => $payment->reference,
+            'amount' => $payment->formattedAmount(),
+            'gateway' => $payment->gatewayLabel(),
+            'status' => 'Confirmed (Paid)',
+            'payments_url' => route('admin.payments.index'),
         ]);
     }
 }

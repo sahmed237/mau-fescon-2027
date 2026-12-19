@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ConferenceMailer;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -87,12 +87,19 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
-        event(new Registered($user));
-
         Auth::login($user);
 
-        return redirect()->route('verification.notice')
-            ->with('status', 'Account created! We have sent a verification link to your email address.');
+        try {
+            $user->sendEmailVerificationNotification();
+
+            return redirect()->route('verification.notice')
+                ->with('status', 'Account created! We have sent a verification link to your email address.');
+        } catch (\Throwable $e) {
+            Log::error('Registration verification email failed for ' . $user->email . ': ' . $e->getMessage());
+
+            return redirect()->route('verification.notice')
+                ->with('warning', 'Your account was created, but we could not send the verification email right now. Please try clicking "Resend Verification Email" shortly or contact the conference desk.');
+        }
     }
 
     public function logout(Request $request): RedirectResponse
@@ -136,8 +143,14 @@ class AuthController extends Controller
             return redirect()->route($request->user()->canAccessAdmin() ? 'admin.dashboard' : 'participant.dashboard');
         }
 
-        $request->user()->sendEmailVerificationNotification();
+        try {
+            $request->user()->sendEmailVerificationNotification();
 
-        return back()->with('status', 'A fresh verification link has been sent to your email address.');
+            return back()->with('status', 'A fresh verification link has been sent to your email address.');
+        } catch (\Throwable $e) {
+            Log::error('Resend verification email failed for ' . $request->user()->email . ': ' . $e->getMessage());
+
+            return back()->with('warning', 'We could not deliver the verification email at the moment. Please try again shortly or contact the conference desk for assistance.');
+        }
     }
 }

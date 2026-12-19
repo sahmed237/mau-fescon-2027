@@ -48,4 +48,44 @@ class ConferenceMailer
             return false;
         }
     }
+
+    public static function notifyAdmins(string $eventSettingKey, string $templateSlug, array $variables = []): int
+    {
+        if (Setting::getValue($eventSettingKey, '1') !== '1') {
+            return 0;
+        }
+
+        $rawIds = Setting::getValue('notify_admin_user_ids', '[]');
+        $selectedIds = json_decode((string) $rawIds, true);
+        if (! is_array($selectedIds)) {
+            $selectedIds = [];
+        }
+
+        $emails = [];
+
+        if (! empty($selectedIds)) {
+            $emails = User::whereIn('id', $selectedIds)
+                ->where('is_active', true)
+                ->pluck('email')
+                ->all();
+        }
+
+        if (Setting::getValue('notify_contact_email', '0') === '1') {
+            $contactEmail = Setting::getValue('contact_email', '');
+            if (! empty($contactEmail)) {
+                $emails[] = $contactEmail;
+            }
+        }
+
+        $emails = array_values(array_unique(array_filter($emails)));
+        $sentCount = 0;
+
+        foreach ($emails as $email) {
+            if (self::sendTemplate($templateSlug, $email, $variables)) {
+                $sentCount++;
+            }
+        }
+
+        return $sentCount;
+    }
 }

@@ -159,119 +159,207 @@
   </form>
 </div>
 
-<!-- 3. Payment Gateways: ZainPay, Paystack & Bank Transfer (Horizontal Individual Forms) -->
+<!-- 2B. Admin & Reviewer Notification Recipients (Option B) -->
+<div class="card">
+  <h2 class="card-title">Admin &amp; Reviewer Email Notifications</h2>
+  <p style="font-size:0.88rem;color:var(--ink-500);margin:-8px 0 18px;">
+    Select which administrators/reviewers should receive instant email alerts when abstracts are submitted/resubmitted or payments are received.
+  </p>
+
+  <form method="POST" action="{{ route('admin.settings.update') }}">
+    @csrf
+    <input type="hidden" name="section" value="notifications" />
+
+    <div class="grid-2" style="align-items:start;">
+      <div>
+        <label style="display:block;font-size:0.84rem;font-weight:700;color:var(--ink-700);margin-bottom:10px;">
+          Select Staff Recipients ({{ count($selectedNotifyIds) }} selected)
+        </label>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-subtle);">
+          @forelse($adminStaff as $staff)
+            <label class="checkbox-row" style="justify-content:space-between;padding:6px 8px;border-radius:6px;background:var(--bg-card);border:1px solid var(--border);">
+              <span style="display:flex;align-items:center;gap:8px;">
+                <input type="checkbox" name="notify_admin_user_ids[]" value="{{ $staff->id }}" @checked(in_array($staff->id, $selectedNotifyIds, true)) />
+                <span>
+                  <strong>{{ $staff->name }}</strong>
+                  <span style="display:block;font-size:0.76rem;color:var(--ink-500);font-weight:500;">{{ $staff->email }}</span>
+                </span>
+              </span>
+              <span class="badge badge-neutral">{{ $staff->role?->name }}</span>
+            </label>
+          @empty
+            <p style="font-size:0.86rem;color:var(--ink-500);">No admin/reviewer users found.</p>
+          @endforelse
+        </div>
+
+        <div style="margin-top:12px;">
+          <label class="checkbox-row" style="font-size:0.86rem;">
+            <input type="checkbox" name="notify_contact_email" value="1" @checked(($settings['notify_contact_email'] ?? '0') === '1') />
+            <span>Also send a copy to Conference Contact Email (<code>{{ $settings['contact_email'] ?? 'fescon@mau.edu.ng' }}</code>)</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label style="display:block;font-size:0.84rem;font-weight:700;color:var(--ink-700);margin-bottom:10px;">
+          Trigger Alerts On These Events
+        </label>
+        <div style="display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg-subtle);">
+          <label class="checkbox-row">
+            <input type="checkbox" name="notify_on_abstract_submitted" value="1" @checked(($settings['notify_on_abstract_submitted'] ?? '1') === '1') />
+            <span>New Abstract Submitted</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="notify_on_abstract_resubmitted" value="1" @checked(($settings['notify_on_abstract_resubmitted'] ?? '1') === '1') />
+            <span>Abstract Resubmitted (New Version)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" name="notify_on_payment_received" value="1" @checked(($settings['notify_on_payment_received'] ?? '1') === '1') />
+            <span>Payment Confirmed or Bank Transfer Proof Uploaded</span>
+          </label>
+        </div>
+
+        <p class="form-hint" style="margin-top:10px;">
+          Customize the email text in <a href="{{ route('admin.email-templates.index') }}" style="color:var(--brand-primary);font-weight:700;">Email Templates</a>.
+        </p>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="margin-top:16px;">Save Notification Preferences</button>
+  </form>
+</div>
+
+<!-- 3. Payment Gateways: Individual Row-by-Row Cards (ZainPay, Paystack, Bank Transfer) -->
 <div class="card">
   <h2 class="card-title">Payment Gateways</h2>
-  <p style="font-size:0.88rem;color:var(--ink-500);margin:-8px 0 18px;">Configure and save each payment gateway independently.</p>
+  <p style="font-size:0.88rem;color:var(--ink-500);margin:-8px 0 18px;">Each payment gateway has its own row and can be configured and saved independently.</p>
 
-  <div class="grid-3" style="align-items:stretch;">
-    <!-- 1. ZainPay -->
-    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fafcfb;display:flex;flex-direction:column;">
+  <div style="display:flex;flex-direction:column;gap:20px;">
+    <!-- Row 1: ZainPay -->
+    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:12px;padding:22px;background:#fafcfb;">
       @csrf
       <input type="hidden" name="section" value="zainpay" />
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="font-size:1rem;">ZainPay</h3>
-        <label class="checkbox-row" style="font-size:0.82rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+        <div>
+          <h3 style="font-size:1.05rem;">1. ZainPay</h3>
+          <span style="font-size:0.8rem;color:var(--ink-500);">Webhook URL: <code>{{ route('webhooks.zainpay') }}</code></span>
+        </div>
+        <label class="checkbox-row" style="font-size:0.86rem;">
           <input type="checkbox" name="zainpay_enabled" value="1" @checked(($settings['zainpay_enabled'] ?? '1') === '1') />
-          <span>Enabled</span>
+          <span>Enable ZainPay</span>
         </label>
       </div>
 
-      <div class="form-group">
-        <label>Mode</label>
-        <select name="zainpay_mode" class="form-control">
-          <option value="sandbox" @selected(($settings['zainpay_mode'] ?? 'sandbox') === 'sandbox')>Sandbox</option>
-          <option value="live" @selected(($settings['zainpay_mode'] ?? '') === 'live')>Live</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Zainbox Code</label>
-        <input type="text" name="zainpay_zainbox_code" value="{{ $settings['zainpay_zainbox_code'] ?? '' }}" class="form-control" placeholder="e.g. MAU_FES_01" />
-      </div>
-      <div class="form-group">
-        <label>Private Key (Bearer Auth Token)</label>
-        <input type="password" name="zainpay_private_key" class="form-control" placeholder="{{ !empty($settings['zainpay_private_key']) ? '•••••••• (saved)' : 'Paste ZainPay Private Key' }}" />
-        <div class="form-hint">Required for backend API calls &amp; verification.</div>
-      </div>
-      <div class="form-group">
-        <label>Secret Key (Webhook Signature)</label>
-        <input type="password" name="zainpay_secret_key" class="form-control" placeholder="{{ !empty($settings['zainpay_secret_key']) ? '•••••••• (saved)' : 'Paste ZainPay Secret Key' }}" />
-        <div class="form-hint">Verifies incoming <code>Zainpay-Signature</code> webhooks.</div>
-      </div>
-      <div class="form-group">
-        <label>InlineJs Key (Optional)</label>
-        <input type="text" name="zainpay_inline_key" value="{{ $settings['zainpay_inline_key'] ?? '' }}" class="form-control" placeholder="Only needed for InlineJS modal" />
-      </div>
-      <div class="form-hint" style="word-break:break-all;margin-bottom:16px;">
-        <strong>Webhook URL:</strong><br><code>{{ route('webhooks.zainpay') }}</code>
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Mode</label>
+          <select name="zainpay_mode" class="form-control">
+            <option value="sandbox" @selected(($settings['zainpay_mode'] ?? 'sandbox') === 'sandbox')>Sandbox</option>
+            <option value="live" @selected(($settings['zainpay_mode'] ?? '') === 'live')>Live</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Zainbox Code</label>
+          <input type="text" name="zainpay_zainbox_code" value="{{ $settings['zainpay_zainbox_code'] ?? '' }}" class="form-control" placeholder="e.g. MAU_FES_01" />
+        </div>
+        <div class="form-group">
+          <label>InlineJs Key (Optional)</label>
+          <input type="text" name="zainpay_inline_key" value="{{ $settings['zainpay_inline_key'] ?? '' }}" class="form-control" placeholder="Only needed for InlineJS modal" />
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-sm" style="margin-top:auto;width:100%;">Save ZainPay</button>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Private Key (Bearer Auth Token)</label>
+          <input type="password" name="zainpay_private_key" class="form-control" placeholder="{{ !empty($settings['zainpay_private_key']) ? '•••••••• (saved — leave blank to keep)' : 'Paste ZainPay Private Key' }}" />
+          <div class="form-hint">Required for backend API calls &amp; transaction verification.</div>
+        </div>
+        <div class="form-group">
+          <label>Secret Key (Webhook Signature)</label>
+          <input type="password" name="zainpay_secret_key" class="form-control" placeholder="{{ !empty($settings['zainpay_secret_key']) ? '•••••••• (saved — leave blank to keep)' : 'Paste ZainPay Secret Key' }}" />
+          <div class="form-hint">Verifies incoming <code>Zainpay-Signature</code> webhooks.</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary btn-sm">Save ZainPay</button>
+      </div>
     </form>
 
-    <!-- 2. Paystack -->
-    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fafcfb;display:flex;flex-direction:column;">
+    <!-- Row 2: Paystack -->
+    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:12px;padding:22px;background:#fafcfb;">
       @csrf
       <input type="hidden" name="section" value="paystack" />
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="font-size:1rem;">Paystack</h3>
-        <label class="checkbox-row" style="font-size:0.82rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+        <div>
+          <h3 style="font-size:1.05rem;">2. Paystack</h3>
+          <span style="font-size:0.8rem;color:var(--ink-500);">Webhook URL: <code>{{ route('webhooks.paystack') }}</code></span>
+        </div>
+        <label class="checkbox-row" style="font-size:0.86rem;">
           <input type="checkbox" name="paystack_enabled" value="1" @checked(($settings['paystack_enabled'] ?? '1') === '1') />
-          <span>Enabled</span>
+          <span>Enable Paystack</span>
         </label>
       </div>
 
-      <div class="form-group">
-        <label>Mode</label>
-        <select name="paystack_mode" class="form-control">
-          <option value="test" @selected(($settings['paystack_mode'] ?? 'test') === 'test')>Test Mode</option>
-          <option value="live" @selected(($settings['paystack_mode'] ?? '') === 'live')>Live Mode</option>
-        </select>
-      </div>
-      <div class="form-group">
-        <label>Public Key</label>
-        <input type="text" name="paystack_public_key" value="{{ $settings['paystack_public_key'] ?? '' }}" class="form-control" placeholder="pk_test_..." />
-      </div>
-      <div class="form-group">
-        <label>Secret Key</label>
-        <input type="password" name="paystack_secret_key" class="form-control" placeholder="{{ !empty($settings['paystack_secret_key']) ? '•••••••• (saved)' : 'sk_test_...' }}" />
-      </div>
-      <div class="form-hint" style="word-break:break-all;margin-bottom:16px;">
-        <strong>Webhook URL:</strong><br><code>{{ route('webhooks.paystack') }}</code>
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Mode</label>
+          <select name="paystack_mode" class="form-control">
+            <option value="test" @selected(($settings['paystack_mode'] ?? 'test') === 'test')>Test Mode</option>
+            <option value="live" @selected(($settings['paystack_mode'] ?? '') === 'live')>Live Mode</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Public Key</label>
+          <input type="text" name="paystack_public_key" value="{{ $settings['paystack_public_key'] ?? '' }}" class="form-control" placeholder="pk_test_..." />
+        </div>
+        <div class="form-group">
+          <label>Secret Key</label>
+          <input type="password" name="paystack_secret_key" class="form-control" placeholder="{{ !empty($settings['paystack_secret_key']) ? '•••••••• (saved — leave blank to keep)' : 'sk_test_...' }}" />
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-sm" style="margin-top:auto;width:100%;">Save Paystack</button>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary btn-sm">Save Paystack</button>
+      </div>
     </form>
 
-    <!-- 3. Bank Transfer -->
-    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:10px;padding:18px;background:#fafcfb;display:flex;flex-direction:column;">
+    <!-- Row 3: Bank Transfer -->
+    <form method="POST" action="{{ route('admin.settings.update') }}" style="border:1px solid var(--border);border-radius:12px;padding:22px;background:#fafcfb;">
       @csrf
       <input type="hidden" name="section" value="bank" />
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="font-size:1rem;">Bank Transfer</h3>
-        <label class="checkbox-row" style="font-size:0.82rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border);">
+        <div>
+          <h3 style="font-size:1.05rem;">3. Bank Transfer</h3>
+          <span style="font-size:0.8rem;color:var(--ink-500);">Displayed on the public conference site and participant payment page.</span>
+        </div>
+        <label class="checkbox-row" style="font-size:0.86rem;">
           <input type="checkbox" name="bank_transfer_enabled" value="1" @checked(($settings['bank_transfer_enabled'] ?? '1') === '1') />
-          <span>Enabled</span>
+          <span>Enable Bank Transfer</span>
         </label>
       </div>
 
-      <div class="form-group">
-        <label>Bank Name</label>
-        <input type="text" name="bank_name" value="{{ $settings['bank_name'] ?? 'First Bank Nigeria Plc.' }}" class="form-control" required />
-      </div>
-      <div class="form-group">
-        <label>Account Name</label>
-        <input type="text" name="bank_account_name" value="{{ $settings['bank_account_name'] ?? 'MAU ENVIRONMENTAL CONFERENCE' }}" class="form-control" required />
-      </div>
-      <div class="form-group">
-        <label>Account Number</label>
-        <input type="text" name="bank_account_number" value="{{ $settings['bank_account_number'] ?? '5601234567' }}" class="form-control" required />
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Bank Name</label>
+          <input type="text" name="bank_name" value="{{ $settings['bank_name'] ?? 'First Bank Nigeria Plc.' }}" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Account Name</label>
+          <input type="text" name="bank_account_name" value="{{ $settings['bank_account_name'] ?? 'MAU ENVIRONMENTAL CONFERENCE' }}" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Account Number</label>
+          <input type="text" name="bank_account_number" value="{{ $settings['bank_account_number'] ?? '5601234567' }}" class="form-control" required />
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-sm" style="margin-top:auto;width:100%;">Save Bank Transfer</button>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary btn-sm">Save Bank Transfer</button>
+      </div>
     </form>
   </div>
 </div>
