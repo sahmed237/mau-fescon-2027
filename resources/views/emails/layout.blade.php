@@ -27,7 +27,7 @@
           </tr>
           <tr>
             <td style="background:#f8faf9;padding:20px 32px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;text-align:center;">
-              <p style="margin:0 0 6px;">National Conference on Environmental Sustainability, Security and Development (5 – 8 May 2027)</p>
+              <p style="margin:0 0 6px;">International Conference on Environmental Sustainability, Security and Development (5 – 8 May 2027)</p>
               <p style="margin:0;">Modibbo Adama University, Yola, Adamawa State, Nigeria &middot; fescon@mau.edu.ng</p>
             </td>
           </tr>

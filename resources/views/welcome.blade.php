@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ $siteSettings['site_name'] ?? 'FESCON 2027' }} | Modibbo Adama University, Yola</title>
-  <meta name="description" content="National Conference on {{ $siteSettings['conference_title'] ?? 'Environmental Sustainability, Security and Development' }}. {{ $siteSettings['institution_name'] ?? '' }}." />
+  <meta name="description" content="International Conference on {{ $siteSettings['conference_title'] ?? 'Environmental Sustainability, Security and Development' }}. {{ $siteSettings['institution_name'] ?? '' }}." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -90,12 +90,12 @@
             <span class="dot" aria-hidden="true"></span>
             {{ $siteSettings['institution_name'] ?? 'Faculty of Environmental Sciences · Modibbo Adama University, Yola, Nigeria' }}
           </div>
-          <span class="conference-badge">National Conference &middot; May 2027</span>
+          <span class="conference-badge">International Conference &middot; May 2027</span>
         </div>
 
         <div class="hero-grid">
           <div class="hero-main">
-            <p class="hero-kicker">National Conference On</p>
+            <p class="hero-kicker">International Conference On</p>
             <h1 id="hero-title">{{ $siteSettings['conference_title'] ?? 'Environmental Sustainability, Security and Development' }}</h1>
             <p class="hero-subtitle">{{ $siteSettings['conference_subtitle'] ?? 'Pathways to Resilient Communities and Sustainable Futures' }}</p>
 
@@ -244,7 +244,20 @@
         <div class="themes-grid" id="themesGrid">
           @php
             $tracks = [
-              ['01', 'theme-accent-1', 'Sub-Theme 1: Sustainable Architecture, Building and Resilient Built Environments', 'Sustainable Architecture, Building and Resilient Built Environments', ['Climate-responsive design', 'Green buildings', 'Sustainable construction', 'Resilient housing', 'Circular economy in construction'], false],
+              ['01', 'theme-accent-1', 'Sub-Theme 1: Sustainable Architecture, Building and Resilient Built Environments', 'Sustainable Architecture, Building and Resilient Built Environments', [
+                'Climate-responsive design',
+                'Green buildings',
+                'Sustainable construction',
+                'Resilient housing',
+                'Circular economy in construction',
+                'Passive Design for thermal comfort',
+                'Energy Efficient Buildings',
+                'Vernacular Architecture & Cultural Sustainability',
+                'Building Roof Rainwater harvesting',
+                'Building adaptive reuse & Circular economy',
+                'Healthy Buildings / Biophilic Design',
+                'Green building rating system market',
+              ], false],
               ['02', 'theme-accent-2', 'Sub-Theme 2: Geospatial Intelligence, Surveying and Digital Technologies for Sustainable Development', 'Geospatial Intelligence, Surveying and Digital Technologies for Sustainable Development', ['GIS and remote sensing', 'Spatial data and digital mapping', 'Land administration', 'AI and geospatial analytics', 'Digital technologies for environmental monitoring and management'], false],
               ['03', 'theme-accent-3', 'Sub-Theme 3: Sustainable Urban and Regional Planning, Smart Cities and Inclusive Development', 'Sustainable Urban and Regional Planning, Smart Cities and Inclusive Development', ['Sustainable urban growth and regional development', 'Climate-resilient cities and urban infrastructure', 'Smart cities and smart infrastructure', 'Sustainable mobility and transportation planning', 'Inclusive and participatory planning', 'Urban regeneration and environmental management', 'Renewable energy and circular economy in urban development', 'Social inclusion, green jobs and sustainable livelihoods'], false],
               ['04', 'theme-accent-4', 'Sub-Theme 4: Climate Change, Environmental Security and Disaster Risk Reduction', 'Climate Change, Environmental Security and Disaster Risk Reduction', ['Climate adaptation and mitigation', 'Environmental security', 'Disaster risk management', 'Early warning systems', 'Risk-sensitive planning', 'Climate-induced conflicts and resource security'], false],
@@ -335,6 +348,28 @@
             </article>
           </div>
         </div>
+
+        <div class="speakers-group">
+          <h3 class="group-label">International Paper Presenters</h3>
+          <div class="speakers-grid">
+            <article class="speaker-card">
+              <div class="speaker-avatar avatar-lead-1" aria-hidden="true">IP1</div>
+              <div class="speaker-body">
+                <span class="role-badge badge-emerald">International Paper Presenter 1</span>
+                <h4>Distinguished International Scholar</h4>
+                <p>International Partner Institution &middot; Details to be announced</p>
+              </div>
+            </article>
+            <article class="speaker-card">
+              <div class="speaker-avatar avatar-lead-2" aria-hidden="true">IP2</div>
+              <div class="speaker-body">
+                <span class="role-badge badge-amber">International Paper Presenter 2</span>
+                <h4>Distinguished International Scholar</h4>
+                <p>International Partner Institution &middot; Details to be announced</p>
+              </div>
+            </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -352,7 +387,7 @@
             <div class="guidelines-grid">
               <div class="guideline-item">
                 <span class="g-label">Word Count &amp; Spacing</span>
-                <strong>250 words (single spacing)</strong>
+                <strong>Not more than 250 words (single spacing)</strong>
                 <p>Include title, author(s), affiliation(s), and contact details.</p>
               </div>
               <div class="guideline-item">

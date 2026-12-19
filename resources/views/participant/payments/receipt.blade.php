@@ -50,7 +50,7 @@
     </thead>
     <tbody>
       <tr>
-        <td>National Conference Registration Fee ({{ $siteSettings['site_name'] ?? 'FESCON 2027' }})</td>
+        <td>International Conference Registration Fee ({{ $siteSettings['site_name'] ?? 'FESCON 2027' }})</td>
         <td>{{ $user->categoryInfo()['label'] }}</td>
         <td style="text-align:right;font-size:1.1rem;"><strong>{{ $payment->formattedAmount() }}</strong></td>
       </tr>

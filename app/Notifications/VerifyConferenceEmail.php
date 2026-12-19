@@ -12,7 +12,7 @@ class VerifyConferenceEmail extends VerifyEmail
     public function toMail($notifiable): MailMessage
     {
         $verificationUrl = $this->verificationUrl($notifiable);
-        $conferenceName = Setting::getValue('conference_title', 'MAU FES National Conference 2027');
+        $conferenceName = Setting::getValue('conference_title', 'MAU FES International Conference 2027');
         $siteName = Setting::getValue('site_name', 'FESCON 2027');
         $primaryColor = Setting::getValue('theme_primary', '#0a3125');
         $accentColor = Setting::getValue('theme_accent', '#e5a00d');

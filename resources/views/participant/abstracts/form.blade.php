@@ -48,7 +48,7 @@
           <label for="abstract_text" style="margin:0;">Abstract Body</label>
           <span id="wordCountBadge" class="badge badge-neutral">0 / 250 words</span>
         </div>
-        <textarea id="abstract_text" name="abstract_text" rows="7" class="form-control" required placeholder="Write or paste your abstract (recommended up to 250 words)...">{{ old('abstract_text', $abstract?->abstract_text) }}</textarea>
+        <textarea id="abstract_text" name="abstract_text" rows="7" class="form-control" required placeholder="Write or paste your abstract (not more than 250 words)...">{{ old('abstract_text', $abstract?->abstract_text) }}</textarea>
       </div>
 
       <!-- Professional Interactive Keyword Tag-Chips Input -->
@@ -99,7 +99,7 @@
   <aside class="card" style="position:sticky;top:88px;">
     <h2 class="card-title">Formatting Checklist</h2>
     <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:10px;font-size:0.88rem;color:var(--ink-700);">
-      <li><strong>Length:</strong> ~250 words (single spacing)</li>
+      <li><strong>Length:</strong> Not more than 250 words (single spacing)</li>
       <li><strong>Font:</strong> Times New Roman, 12pt</li>
       <li><strong>Language:</strong> English</li>
       <li><strong>Keywords:</strong> 3 to 5 descriptive keywords</li>

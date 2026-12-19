@@ -97,7 +97,7 @@ function initCalendarDownload() {
       'BEGIN:VEVENT',
       'DTSTART;VALUE=DATE:20270505',
       'DTEND;VALUE=DATE:20270509',
-      'SUMMARY:National Conference on Environmental Sustainability, Security and Development',
+      'SUMMARY:International Conference on Environmental Sustainability, Security and Development',
       'DESCRIPTION:Faculty of Environmental Sciences, Modibbo Adama University, Yola. Theme: Pathways to Resilient Communities and Sustainable Futures. Submission email: fescon@mau.edu.ng',
       'LOCATION:Modibbo Adama University, Yola, Adamawa State, Nigeria',
       'END:VEVENT',
