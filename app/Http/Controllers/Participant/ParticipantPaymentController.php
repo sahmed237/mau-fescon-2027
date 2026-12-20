@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Participant;
 
 use App\Http\Controllers\Controller;
+use App\Models\AbstractSubmission;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\ConferenceMailer;
@@ -20,17 +21,38 @@ class ParticipantPaymentController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $requireApproval = Setting::getValue('require_approval_for_payment', '0') === '1';
-        $approvedAbstract = $user->abstracts()->where('status', 'approved')->latest()->first();
-        $canPay = ! $requireApproval || (bool) $approvedAbstract;
 
         return view('participant.payments.index', [
             'user' => $user,
             'categoryInfo' => $user->categoryInfo(),
-            'payments' => $user->payments()->latest()->get(),
-            'approvedAbstract' => $approvedAbstract,
-            'canPay' => $canPay,
-            'requireApproval' => $requireApproval,
+            'payments' => $user->payments()->with('abstractSubmission')->latest()->get(),
+        ]);
+    }
+
+    public function payForAbstract(Request $request, AbstractSubmission $abstract): View|RedirectResponse
+    {
+        $user = $request->user();
+        if ($abstract->user_id !== $user->id) {
+            abort(403);
+        }
+
+        $requireApproval = Setting::getValue('require_approval_for_payment', '0') === '1';
+        if ($requireApproval && $abstract->status !== 'approved') {
+            return redirect()->route('participant.abstracts.index')
+                ->with('warning', "Abstract {$abstract->reference_code} must be approved before payment.");
+        }
+
+        $abstract->load('payments');
+        if ($abstract->isPaid()) {
+            return redirect()->route('participant.payments.receipt', $abstract->paidPayment())
+                ->with('success', "Abstract {$abstract->reference_code} is already paid.");
+        }
+
+        return view('participant.payments.pay', [
+            'user' => $user,
+            'abstract' => $abstract,
+            'categoryInfo' => $user->categoryInfo(),
+            'attempts' => $abstract->payments()->latest()->get(),
             'paystackEnabled' => Setting::getValue('paystack_enabled', '1') === '1',
             'zainpayEnabled' => Setting::getValue('zainpay_enabled', '1') === '1',
             'bankEnabled' => Setting::getValue('bank_transfer_enabled', '1') === '1',
@@ -40,17 +62,52 @@ class ParticipantPaymentController extends Controller
     public function initiate(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'abstract_submission_id' => ['required', 'integer', 'exists:abstract_submissions,id'],
             'gateway' => ['required', 'in:paystack,zainpay,bank_transfer'],
             'bank_reference' => ['nullable', 'string', 'max:120'],
             'proof' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:4096'],
         ]);
 
         $user = $request->user();
-        $requireApproval = Setting::getValue('require_approval_for_payment', '0') === '1';
-        $approvedAbstract = $user->abstracts()->where('status', 'approved')->latest()->first();
+        $abstract = AbstractSubmission::where('id', $validated['abstract_submission_id'])
+            ->where('user_id', $user->id)
+            ->firstOrFail();
 
-        if ($requireApproval && ! $approvedAbstract) {
-            return back()->with('error', 'Your abstract must be approved before making payment.');
+        $requireApproval = Setting::getValue('require_approval_for_payment', '0') === '1';
+        if ($requireApproval && $abstract->status !== 'approved') {
+            return redirect()->route('participant.abstracts.index')
+                ->with('error', 'Your abstract must be approved before making payment.');
+        }
+
+        // 1. Prevent duplicate payment if already paid or awaiting manual verification
+        if ($abstract->payments()->where('status', 'paid')->exists()) {
+            return redirect()->route('participant.abstracts.index')
+                ->with('success', "Abstract {$abstract->reference_code} has already been paid for.");
+        }
+
+        if ($abstract->payments()->where('status', 'awaiting_verification')->exists()) {
+            return redirect()->route('participant.abstracts.pay', $abstract)
+                ->with('warning', "A bank transfer for {$abstract->reference_code} is already awaiting admin verification.");
+        }
+
+        // 2. Re-query any previous online attempts for this abstract before creating a new payment
+        $previousOnlineAttempts = $abstract->payments()
+            ->whereIn('gateway', ['zainpay', 'paystack'])
+            ->where('status', '!=', 'paid')
+            ->latest()
+            ->get();
+
+        foreach ($previousOnlineAttempts as $prev) {
+            $check = $prev->gateway === 'zainpay'
+                ? $this->gatewayService->verifyZainpay($prev->reference)
+                : $this->gatewayService->verifyPaystack($prev->reference);
+
+            if ($check['ok']) {
+                $this->markPaymentPaid($prev, $check['gateway_reference'] ?? $prev->reference, $check['data'] ?? []);
+
+                return redirect()->route('participant.abstracts.index')
+                    ->with('success', "Previous payment ({$prev->reference}) for {$abstract->reference_code} was already successful and has now been confirmed. No new payment was initiated.");
+            }
         }
 
         $cat = $user->categoryInfo();
@@ -62,7 +119,7 @@ class ParticipantPaymentController extends Controller
                 : null;
 
             $bankPayment = $user->payments()->create([
-                'abstract_submission_id' => $approvedAbstract?->id,
+                'abstract_submission_id' => $abstract->id,
                 'reference' => $reference,
                 'gateway' => 'bank_transfer',
                 'gateway_reference' => $validated['bank_reference'] ?? null,
@@ -85,11 +142,11 @@ class ParticipantPaymentController extends Controller
             ]);
 
             return redirect()->route('participant.payments.index')
-                ->with('success', "Bank transfer submission received (Ref: {$reference}). An administrator will verify your payment shortly.");
+                ->with('success', "Bank transfer submission received (Ref: {$reference}) for {$abstract->reference_code}. An administrator will verify your payment shortly.");
         }
 
         $payment = $user->payments()->create([
-            'abstract_submission_id' => $approvedAbstract?->id,
+            'abstract_submission_id' => $abstract->id,
             'reference' => $reference,
             'gateway' => $validated['gateway'],
             'category' => $user->participant_category,
@@ -109,7 +166,7 @@ class ParticipantPaymentController extends Controller
                 'notes' => $result['message'] ?? 'Paystack initialization failed.',
             ]);
 
-            return redirect()->route('participant.payments.index')
+            return redirect()->route('participant.abstracts.pay', $abstract)
                 ->with('error', $result['message'] ?? 'Unable to start Paystack payment.');
         }
 
@@ -123,7 +180,7 @@ class ParticipantPaymentController extends Controller
             'notes' => $result['message'] ?? 'ZainPay initialization failed.',
         ]);
 
-        return redirect()->route('participant.payments.index')
+        return redirect()->route('participant.abstracts.pay', $abstract)
             ->with('error', $result['message'] ?? 'Unable to start ZainPay payment.');
     }
 

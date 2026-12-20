@@ -74,4 +74,19 @@ class AbstractSubmission extends Model
     {
         return self::STATUSES[$this->status] ?? ucfirst($this->status);
     }
+
+    public function paidPayment(): ?Payment
+    {
+        return $this->payments->firstWhere('status', 'paid');
+    }
+
+    public function isPaid(): bool
+    {
+        return (bool) $this->paidPayment();
+    }
+
+    public function hasAwaitingVerificationPayment(): bool
+    {
+        return $this->payments->contains('status', 'awaiting_verification');
+    }
 }

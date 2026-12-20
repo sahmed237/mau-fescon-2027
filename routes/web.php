@@ -78,6 +78,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/abstracts/{abstract}/download', [ParticipantAbstractController::class, 'download'])->name('abstracts.download');
             Route::get('/abstracts/{abstract}/history', [ParticipantAbstractController::class, 'history'])->name('abstracts.history');
             Route::get('/abstracts/{abstract}/logs/{log}/download', [ParticipantAbstractController::class, 'downloadVersion'])->name('abstracts.version-download');
+            Route::get('/abstracts/{abstract}/pay', [ParticipantPaymentController::class, 'payForAbstract'])->name('abstracts.pay');
 
             // Payments & Receipts
             Route::get('/payments', [ParticipantPaymentController::class, 'index'])->name('payments.index');

@@ -9,7 +9,7 @@
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
     <a href="{{ route('participant.abstracts.create') }}" class="btn btn-primary">+ Submit Abstract</a>
-    <a href="{{ route('participant.payments.index') }}" class="btn btn-accent">Make Payment</a>
+    <a href="{{ route('participant.abstracts.index') }}" class="btn btn-accent">Pay Abstract Fee</a>
   </div>
 </div>
 

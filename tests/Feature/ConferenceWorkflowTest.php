@@ -117,7 +117,7 @@ class ConferenceWorkflowTest extends TestCase
         $this->actingAs($admin)->get(route('admin.abstracts.show', $abstract))->assertOk()->assertSee('Review Logs (3)');
         Mail::assertSent(TemplateMailable::class, fn ($m) => str_contains($m->emailSubject, 'Abstract Approved'));
 
-        // 5. Participant initiates ZainPay live checkout & verifies via callback -> receipt page works
+        // 5. Participant pays per-abstract & duplicate initiation is prevented if previous attempt succeeded
         Setting::setValue('zainpay_mode', 'live', 'zainpay');
         Setting::setValue('zainpay_private_key', 'live-zainpay-token', 'zainpay', true);
         Setting::setValue('zainpay_zainbox_code', 'MAU_FES_01', 'zainpay');
@@ -137,24 +137,31 @@ class ConferenceWorkflowTest extends TestCase
             ], 200),
         ]);
 
+        $this->actingAs($user->fresh())->get(route('participant.abstracts.pay', $abstract))->assertOk();
+
         $payInit = $this->actingAs($user->fresh())->post('/participant/payments/initiate', [
+            'abstract_submission_id' => $abstract->id,
             'gateway' => 'zainpay',
         ]);
         $payment = Payment::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame($abstract->id, $payment->abstract_submission_id);
         $payInit->assertRedirect('https://checkout.zainpay.ng/pay?reference=test-checkout');
 
-        // First callback returns pending -> keeps payment re-queryable (does not mark failed)
+        // First callback returns pending -> keeps payment re-queryable
         $this->actingAs($user->fresh())
             ->get(route('participant.payments.callback.zainpay', ['txnRef' => $payment->reference]))
             ->assertRedirect(route('participant.payments.index'));
         $this->assertSame('pending', $payment->fresh()->status);
 
-        // Participant clicks "I Have Made Payment" -> re-query confirms payment
-        $this->actingAs($user->fresh())
-            ->post(route('participant.payments.requery', $payment))
-            ->assertRedirect(route('participant.payments.index'));
+        // Attempting to initiate a NEW payment for the same abstract checks previous attempt first,
+        // confirms it as paid, and aborts creating a duplicate payment!
+        $this->actingAs($user->fresh())->post('/participant/payments/initiate', [
+            'abstract_submission_id' => $abstract->id,
+            'gateway' => 'zainpay',
+        ])->assertRedirect(route('participant.abstracts.index'));
 
         $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame(1, Payment::where('abstract_submission_id', $abstract->id)->count());
         $this->actingAs($user->fresh())->get(route('participant.payments.receipt', $payment))->assertOk()->assertSee($payment->reference);
         Mail::assertSent(TemplateMailable::class, fn ($m) => str_contains($m->emailSubject, 'Payment Confirmed'));
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Participant;
 use App\Http\Controllers\Controller;
 use App\Models\AbstractReviewLog;
 use App\Models\AbstractSubmission;
+use App\Models\Setting;
 use App\Services\ConferenceMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,8 +20,8 @@ class ParticipantAbstractController extends Controller
     public function index(Request $request): View
     {
         return view('participant.abstracts.index', [
-            'abstracts' => $request->user()->abstracts()->latest()->get(),
-            'hasPaid' => $request->user()->hasPaidRegistration(),
+            'abstracts' => $request->user()->abstracts()->with('payments')->latest()->get(),
+            'requireApproval' => Setting::getValue('require_approval_for_payment', '0') === '1',
         ]);
     }
 
