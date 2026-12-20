@@ -76,23 +76,38 @@ class PaymentGatewayService
             return ['ok' => false, 'message' => 'Paystack secret key is not configured.'];
         }
 
-        $response = Http::withToken($secretKey)
-            ->acceptJson()
-            ->timeout(20)
-            ->get("https://api.paystack.co/transaction/verify/{$reference}");
+        try {
+            $response = Http::withToken($secretKey)
+                ->acceptJson()
+                ->timeout(20)
+                ->get("https://api.paystack.co/transaction/verify/{$reference}");
 
-        if ($response->successful() && $response->json('status') === true && $response->json('data.status') === 'success') {
+            if ($response->successful() && $response->json('status') === true && $response->json('data.status') === 'success') {
+                return [
+                    'ok' => true,
+                    'gateway_reference' => (string) $response->json('data.id'),
+                    'data' => $response->json('data'),
+                ];
+            }
+
+            Log::warning('Paystack verify returned non-success', [
+                'reference' => $reference,
+                'status' => $response->status(),
+                'body' => $response->body(),
+            ]);
+
             return [
-                'ok' => true,
-                'gateway_reference' => (string) $response->json('data.id'),
-                'data' => $response->json('data'),
+                'ok' => false,
+                'message' => $response->json('message') ?? 'Paystack verification did not confirm payment yet.',
+            ];
+        } catch (\Throwable $e) {
+            Log::error('Paystack verify exception: ' . $e->getMessage());
+
+            return [
+                'ok' => false,
+                'message' => 'Could not reach Paystack to verify payment: ' . $e->getMessage(),
             ];
         }
-
-        return [
-            'ok' => false,
-            'message' => $response->json('message') ?? 'Paystack verification failed.',
-        ];
     }
 
     public function initializeZainpay(Payment $payment, User $user, string $callbackUrl): array
@@ -169,23 +184,55 @@ class PaymentGatewayService
         }
 
         $baseUrl = $mode === 'live' ? 'https://api.zainpay.ng' : 'https://sandbox.zainpay.ng';
+        $endpoints = [
+            "{$baseUrl}/virtual-account/wallet/deposit/verify/v2/{$txnRef}",
+            "{$baseUrl}/virtual-account/wallet/transaction/verify/{$txnRef}",
+        ];
 
-        $response = Http::withToken($privateKey)
-            ->acceptJson()
-            ->timeout(20)
-            ->get("{$baseUrl}/virtual-account/wallet/transaction/verify/{$txnRef}");
+        $lastMessage = 'ZainPay verification failed.';
 
-        if ($response->successful() && in_array(strtolower((string) $response->json('data.paymentStatus')), ['success', 'successful', 'paid'], true)) {
-            return [
-                'ok' => true,
-                'gateway_reference' => (string) ($response->json('data.txnRef') ?? $txnRef),
-                'data' => $response->json('data'),
-            ];
+        foreach ($endpoints as $endpoint) {
+            try {
+                $response = Http::withToken($privateKey)
+                    ->acceptJson()
+                    ->timeout(20)
+                    ->get($endpoint);
+
+                $data = $response->json('data');
+                $statusVal = '';
+                if (is_array($data)) {
+                    $statusVal = strtolower((string) ($data['paymentStatus'] ?? $data['status'] ?? $data['txnStatus'] ?? ''));
+                }
+
+                if ($response->successful() && in_array($statusVal, ['success', 'successful', 'paid', 'completed'], true)) {
+                    return [
+                        'ok' => true,
+                        'gateway_reference' => (string) ($data['paymentRef'] ?? $data['txnRef'] ?? $txnRef),
+                        'data' => $data,
+                    ];
+                }
+
+                Log::info('ZainPay verify attempt', [
+                    'endpoint' => $endpoint,
+                    'http_status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                $lastMessage = $response->json('description')
+                    ?? $response->json('message')
+                    ?? ($statusVal !== '' ? "Gateway status: {$statusVal}" : $lastMessage);
+            } catch (\Throwable $e) {
+                Log::error('ZainPay verify exception', [
+                    'endpoint' => $endpoint,
+                    'error' => $e->getMessage(),
+                ]);
+                $lastMessage = 'Could not reach ZainPay: ' . $e->getMessage();
+            }
         }
 
         return [
             'ok' => false,
-            'message' => $response->json('description') ?? 'ZainPay verification failed.',
+            'message' => $lastMessage,
         ];
     }
 }

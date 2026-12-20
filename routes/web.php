@@ -84,6 +84,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/payments/initiate', [ParticipantPaymentController::class, 'initiate'])->name('payments.initiate');
             Route::get('/payments/callback/paystack', [ParticipantPaymentController::class, 'paystackCallback'])->name('payments.callback.paystack');
             Route::get('/payments/callback/zainpay', [ParticipantPaymentController::class, 'zainpayCallback'])->name('payments.callback.zainpay');
+            Route::post('/payments/{payment}/requery', [ParticipantPaymentController::class, 'requery'])->name('payments.requery');
             Route::get('/payments/{payment}/receipt', [ParticipantPaymentController::class, 'receipt'])->name('payments.receipt');
 
             // Profile & Password

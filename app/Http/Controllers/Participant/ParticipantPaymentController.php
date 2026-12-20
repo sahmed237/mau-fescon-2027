@@ -9,6 +9,7 @@ use App\Services\ConferenceMailer;
 use App\Services\PaymentGatewayService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -112,7 +113,7 @@ class ParticipantPaymentController extends Controller
                 ->with('error', $result['message'] ?? 'Unable to start Paystack payment.');
         }
 
-        $result = $this->gatewayService->initializeZainpay($payment, $user, route('participant.payments.callback.zainpay', ['reference' => $payment->reference]));
+        $result = $this->gatewayService->initializeZainpay($payment, $user, route('participant.payments.callback.zainpay'));
         if ($result['ok']) {
             return redirect()->away($result['authorization_url']);
         }
@@ -139,29 +140,86 @@ class ParticipantPaymentController extends Controller
                 ->with('success', "Paystack payment confirmed! Receipt Ref: {$payment->reference}");
         }
 
-        $payment->update(['status' => 'failed', 'notes' => $verification['message'] ?? 'Verification failed']);
+        $payment->update(['notes' => $verification['message'] ?? 'Awaiting confirmation']);
 
         return redirect()->route('participant.payments.index')
-            ->with('error', 'Paystack payment could not be verified: ' . ($verification['message'] ?? 'Unknown error'));
+            ->with('warning', 'Paystack payment is not confirmed yet (' . ($verification['message'] ?? 'Pending') . '). If you completed the payment, click "I Have Made Payment" below to re-verify.');
     }
 
     public function zainpayCallback(Request $request): RedirectResponse
     {
-        $reference = (string) $request->query('reference', $request->query('txnRef', ''));
-        $payment = Payment::where('reference', $reference)->where('user_id', $request->user()->id)->firstOrFail();
+        Log::info('ZainPay callback hit', ['query' => $request->query()]);
 
-        $verification = $this->gatewayService->verifyZainpay($reference);
+        $rawRef = (string) ($request->query('txnRef')
+            ?? $request->query('reference')
+            ?? $request->query('trxref')
+            ?? $request->query('paymentRef')
+            ?? '');
+
+        // Guard against gateways appending a second '?' to callback URLs
+        $reference = $rawRef !== '' ? strtok($rawRef, '?') : '';
+
+        $payment = $reference !== ''
+            ? Payment::where('reference', $reference)->where('user_id', $request->user()->id)->first()
+            : $request->user()->payments()->where('gateway', 'zainpay')->where('status', '!=', 'paid')->latest()->first();
+
+        if (! $payment) {
+            return redirect()->route('participant.payments.index')
+                ->with('warning', 'Returned from ZainPay, but transaction reference was missing. Use "I Have Made Payment" on your transaction below to verify.');
+        }
+
+        if ($payment->status === 'paid') {
+            return redirect()->route('participant.payments.index')
+                ->with('success', "ZainPay payment confirmed! Receipt Ref: {$payment->reference}");
+        }
+
+        $verification = $this->gatewayService->verifyZainpay($payment->reference);
         if ($verification['ok']) {
-            $this->markPaymentPaid($payment, $verification['gateway_reference'] ?? $reference, $verification['data'] ?? []);
+            $this->markPaymentPaid($payment, $verification['gateway_reference'] ?? $payment->reference, $verification['data'] ?? []);
 
             return redirect()->route('participant.payments.index')
                 ->with('success', "ZainPay payment confirmed! Receipt Ref: {$payment->reference}");
         }
 
-        $payment->update(['status' => 'failed', 'notes' => $verification['message'] ?? 'Verification failed']);
+        $payment->update(['notes' => $verification['message'] ?? 'Awaiting confirmation']);
 
         return redirect()->route('participant.payments.index')
-            ->with('error', 'ZainPay payment could not be verified: ' . ($verification['message'] ?? 'Unknown error'));
+            ->with('warning', 'Your payment has not been confirmed by ZainPay yet (' . ($verification['message'] ?? 'Pending') . '). If you have already been debited, click "I Have Made Payment" below to re-query.');
+    }
+
+    public function requery(Request $request, Payment $payment): RedirectResponse
+    {
+        if ($payment->user_id !== $request->user()->id) {
+            abort(403);
+        }
+
+        if ($payment->status === 'paid') {
+            return redirect()->route('participant.payments.index')
+                ->with('success', "Payment {$payment->reference} is already confirmed!");
+        }
+
+        if (! in_array($payment->gateway, ['zainpay', 'paystack'], true)) {
+            return redirect()->route('participant.payments.index')
+                ->with('info', 'Bank transfers are verified manually by the conference administrator.');
+        }
+
+        $verification = $payment->gateway === 'zainpay'
+            ? $this->gatewayService->verifyZainpay($payment->reference)
+            : $this->gatewayService->verifyPaystack($payment->reference);
+
+        if ($verification['ok']) {
+            $this->markPaymentPaid($payment, $verification['gateway_reference'] ?? $payment->reference, $verification['data'] ?? []);
+
+            return redirect()->route('participant.payments.index')
+                ->with('success', "{$payment->gatewayLabel()} payment verified and confirmed! Receipt Ref: {$payment->reference}");
+        }
+
+        $payment->update([
+            'notes' => 'Re-query: ' . ($verification['message'] ?? 'Not confirmed yet'),
+        ]);
+
+        return redirect()->route('participant.payments.index')
+            ->with('warning', "Status for {$payment->reference}: " . ($verification['message'] ?? 'Payment not confirmed yet by gateway. Please try again in a few moments.'));
     }
 
     public function receipt(Request $request, Payment $payment): View

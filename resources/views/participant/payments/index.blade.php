@@ -18,6 +18,23 @@
     <strong>Abstract Approval Required:</strong> Your abstract must be approved by the review committee before you can proceed to payment.
   </div>
 @else
+  @php
+    $pendingOnline = $payments->first(fn ($p) => in_array($p->gateway, ['zainpay', 'paystack'], true) && $p->status !== 'paid');
+  @endphp
+
+  @if($pendingOnline)
+    <div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <strong>Already completed your {{ $pendingOnline->gatewayLabel() }} payment?</strong>
+        <span style="display:block;font-size:0.84rem;">Reference: <code>{{ $pendingOnline->reference }}</code> — click to re-query the gateway and update your status.</span>
+      </div>
+      <form method="POST" action="{{ route('participant.payments.requery', $pendingOnline) }}">
+        @csrf
+        <button type="submit" class="btn btn-primary btn-sm">I Have Made Payment</button>
+      </form>
+    </div>
+  @endif
+
   @if($approvedAbstract)
     <div class="alert alert-info">
       Your abstract <strong>{{ $approvedAbstract->reference_code }}</strong> ("{{ $approvedAbstract->title }}") is approved! Choose a payment method below.
@@ -107,11 +124,16 @@
               <td><strong>{{ $pay->formattedAmount() }}</strong></td>
               <td><span class="badge badge-{{ $pay->status }}">{{ str_replace('_', ' ', $pay->status) }}</span></td>
               <td>{{ ($pay->paid_at ?? $pay->created_at)->format('d M Y, h:i A') }}</td>
-              <td>
+              <td class="col-nowrap">
                 @if($pay->status === 'paid')
                   <a href="{{ route('participant.payments.receipt', $pay) }}" class="btn btn-outline btn-sm">View Receipt</a>
+                @elseif(in_array($pay->gateway, ['zainpay', 'paystack'], true))
+                  <form method="POST" action="{{ route('participant.payments.requery', $pay) }}" style="display:inline;">
+                    @csrf
+                    <button type="submit" class="btn btn-primary btn-sm">I Have Made Payment</button>
+                  </form>
                 @else
-                  <span style="color:var(--ink-500);font-size:0.82rem;">—</span>
+                  <span style="color:var(--ink-500);font-size:0.82rem;">Awaiting Admin</span>
                 @endif
               </td>
             </tr>

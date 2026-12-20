@@ -128,9 +128,12 @@ class ConferenceWorkflowTest extends TestCase
                 'description' => 'successful',
                 'data' => 'https://checkout.zainpay.ng/pay?reference=test-checkout',
             ], 200),
+            'https://api.zainpay.ng/virtual-account/wallet/deposit/verify/v2/*' => Http::sequence()
+                ->push(['code' => '00', 'data' => ['paymentStatus' => 'pending']], 200)
+                ->push(['code' => '00', 'data' => ['paymentStatus' => 'success', 'txnRef' => 'ZP-123']], 200),
             'https://api.zainpay.ng/virtual-account/wallet/transaction/verify/*' => Http::response([
                 'code' => '00',
-                'data' => ['paymentStatus' => 'success', 'txnRef' => 'ZP-123'],
+                'data' => ['paymentStatus' => 'pending'],
             ], 200),
         ]);
 
@@ -140,8 +143,15 @@ class ConferenceWorkflowTest extends TestCase
         $payment = Payment::where('user_id', $user->id)->firstOrFail();
         $payInit->assertRedirect('https://checkout.zainpay.ng/pay?reference=test-checkout');
 
+        // First callback returns pending -> keeps payment re-queryable (does not mark failed)
         $this->actingAs($user->fresh())
-            ->get(route('participant.payments.callback.zainpay', ['reference' => $payment->reference]))
+            ->get(route('participant.payments.callback.zainpay', ['txnRef' => $payment->reference]))
+            ->assertRedirect(route('participant.payments.index'));
+        $this->assertSame('pending', $payment->fresh()->status);
+
+        // Participant clicks "I Have Made Payment" -> re-query confirms payment
+        $this->actingAs($user->fresh())
+            ->post(route('participant.payments.requery', $payment))
             ->assertRedirect(route('participant.payments.index'));
 
         $this->assertSame('paid', $payment->fresh()->status);

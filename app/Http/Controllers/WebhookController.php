@@ -14,17 +14,24 @@ class WebhookController extends Controller
     public function zainpay(Request $request): JsonResponse
     {
         $rawBody = $request->getContent();
+        $signature = $request->header('Zainpay-Signature') ?? $request->header('x-zainpay-signature');
+
+        Log::info('ZainPay webhook received', [
+            'has_signature' => ! empty($signature),
+            'payload' => $request->all(),
+        ]);
+
         $signingKeys = array_values(array_filter([
             Setting::getValue('zainpay_secret_key', ''),
             Setting::getValue('zainpay_private_key', ''),
         ]));
-        $signature = $request->header('Zainpay-Signature') ?? $request->header('x-zainpay-signature');
 
         if (! empty($signingKeys)) {
             $valid = false;
             if (! empty($signature)) {
+                $sigLower = strtolower(trim($signature));
                 foreach ($signingKeys as $key) {
-                    if (hash_equals(hash_hmac('sha256', $rawBody, $key), $signature)) {
+                    if (hash_equals(strtolower(hash_hmac('sha256', $rawBody, $key)), $sigLower)) {
                         $valid = true;
                         break;
                     }
@@ -43,7 +50,7 @@ class WebhookController extends Controller
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
 
         $reference = (string) ($data['txnRef'] ?? $data['paymentRef'] ?? $data['reference'] ?? '');
-        $status = strtolower((string) ($data['paymentStatus'] ?? $data['status'] ?? ''));
+        $status = strtolower((string) ($data['paymentStatus'] ?? $data['status'] ?? $data['txnStatus'] ?? ''));
 
         if ($reference === '') {
             return response()->json(['status' => 'ignored', 'reason' => 'missing reference'], 200);
