@@ -52,6 +52,16 @@ class AdminPaymentController extends Controller
                 'paid_at' => $payment->paid_at->format('d M Y, h:i A'),
             ]);
 
+            ConferenceMailer::notifyAdmins('notify_on_payment_received', 'admin_payment_notification', [
+                'participant_name' => $payment->user->name,
+                'participant_email' => $payment->user->email,
+                'reference' => $payment->reference,
+                'amount' => $payment->formattedAmount(),
+                'gateway' => $payment->gatewayLabel(),
+                'status' => 'Approved by ' . $request->user()->name,
+                'payments_url' => route('admin.payments.index'),
+            ]);
+
             return back()->with('success', "Payment {$payment->reference} approved and receipt email sent.");
         }
 
