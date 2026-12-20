@@ -18,23 +18,6 @@
     <strong>Abstract Approval Required:</strong> Your abstract must be approved by the review committee before you can proceed to payment.
   </div>
 @else
-  @php
-    $pendingOnline = $payments->first(fn ($p) => in_array($p->gateway, ['zainpay', 'paystack'], true) && $p->status !== 'paid');
-  @endphp
-
-  @if($pendingOnline)
-    <div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-      <div>
-        <strong>Already completed your {{ $pendingOnline->gatewayLabel() }} payment?</strong>
-        <span style="display:block;font-size:0.84rem;">Reference: <code>{{ $pendingOnline->reference }}</code> — click to re-query the gateway and update your status.</span>
-      </div>
-      <form method="POST" action="{{ route('participant.payments.requery', $pendingOnline) }}">
-        @csrf
-        <button type="submit" class="btn btn-primary btn-sm">I Have Made Payment</button>
-      </form>
-    </div>
-  @endif
-
   @if($approvedAbstract)
     <div class="alert alert-info">
       Your abstract <strong>{{ $approvedAbstract->reference_code }}</strong> ("{{ $approvedAbstract->title }}") is approved! Choose a payment method below.
