@@ -14,12 +14,14 @@ use App\Http\Controllers\Participant\ParticipantAbstractController;
 use App\Http\Controllers\Participant\ParticipantDashboardController;
 use App\Http\Controllers\Participant\ParticipantPaymentController;
 use App\Http\Controllers\Participant\ParticipantProfileController;
+use App\Http\Controllers\ReceiptVerificationController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Public Conference Landing Page
+// Public Conference Landing Page & Public Receipt Verification
 Route::view('/', 'welcome')->name('home');
+Route::get('/verify-receipt/{reference}', [ReceiptVerificationController::class, 'show'])->name('receipt.verify');
 
 // Payment Gateway Webhooks (CSRF-exempt)
 Route::post('/webhooks/zainpay', [WebhookController::class, 'zainpay'])->name('webhooks.zainpay');

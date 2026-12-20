@@ -166,7 +166,20 @@ class ConferenceWorkflowTest extends TestCase
 
         $this->assertSame('paid', $payment->fresh()->status);
         $this->assertSame(1, Payment::where('abstract_submission_id', $abstract->id)->count());
-        $this->actingAs($user->fresh())->get(route('participant.payments.receipt', $payment))->assertOk()->assertSee($payment->reference);
+        $this->actingAs($user->fresh())
+            ->get(route('participant.payments.receipt', $payment))
+            ->assertOk()
+            ->assertSee($payment->reference)
+            ->assertSee($abstract->title)
+            ->assertSee('<svg', false);
+
+        // Public verification route works without login
+        auth()->logout();
+        $this->get(route('receipt.verify', $payment->reference))
+            ->assertOk()
+            ->assertSee('Official Payment Receipt Verified')
+            ->assertSee($abstract->title);
+
         Mail::assertSent(TemplateMailable::class, fn ($m) => str_contains($m->emailSubject, 'Payment Confirmed'));
     }
 

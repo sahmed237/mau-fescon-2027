@@ -8,6 +8,10 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\ConferenceMailer;
 use App\Services\PaymentGatewayService;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -285,9 +289,20 @@ class ParticipantPaymentController extends Controller
             abort(403);
         }
 
+        $payment->load(['abstractSubmission', 'verifier']);
+        $verifyUrl = route('receipt.verify', $payment->reference);
+
+        $renderer = new ImageRenderer(
+            new RendererStyle(140, 1),
+            new SvgImageBackEnd()
+        );
+        $qrSvg = (new Writer($renderer))->writeString($verifyUrl);
+
         return view('participant.payments.receipt', [
             'payment' => $payment,
             'user' => $request->user(),
+            'verifyUrl' => $verifyUrl,
+            'qrSvg' => $qrSvg,
         ]);
     }
 
