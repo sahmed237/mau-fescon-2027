@@ -183,9 +183,11 @@ class PaymentGatewayService
             return ['ok' => false, 'message' => 'ZainPay Private Key (Bearer Token) is not configured.'];
         }
 
+        $zainboxCode = Setting::getValue('zainpay_zainbox_code', '');
         $baseUrl = $mode === 'live' ? 'https://api.zainpay.ng' : 'https://sandbox.zainpay.ng';
         $endpoints = [
             "{$baseUrl}/virtual-account/wallet/deposit/verify/v2/{$txnRef}",
+            "{$baseUrl}/virtual-account/dynamic/deposit/status/{$txnRef}",
             "{$baseUrl}/virtual-account/wallet/transaction/verify/{$txnRef}",
         ];
 
@@ -198,29 +200,46 @@ class PaymentGatewayService
                     ->timeout(20)
                     ->get($endpoint);
 
-                $data = $response->json('data');
-                $statusVal = '';
-                if (is_array($data)) {
-                    $statusVal = strtolower((string) ($data['paymentStatus'] ?? $data['status'] ?? $data['txnStatus'] ?? ''));
-                }
-
-                if ($response->successful() && in_array($statusVal, ['success', 'successful', 'paid', 'completed'], true)) {
-                    return [
-                        'ok' => true,
-                        'gateway_reference' => (string) ($data['paymentRef'] ?? $data['txnRef'] ?? $txnRef),
-                        'data' => $data,
-                    ];
-                }
+                $json = $response->json();
+                $code = (string) ($json['code'] ?? '');
+                $data = $json['data'] ?? null;
 
                 Log::info('ZainPay verify attempt', [
+                    'mode' => $mode,
                     'endpoint' => $endpoint,
                     'http_status' => $response->status(),
                     'body' => $response->body(),
                 ]);
 
-                $lastMessage = $response->json('description')
-                    ?? $response->json('message')
-                    ?? ($statusVal !== '' ? "Gateway status: {$statusVal}" : $lastMessage);
+                if ($response->successful() && is_array($data)) {
+                    $statusVal = strtolower((string) (
+                        $data['paymentStatus']
+                        ?? $data['transactionStatus']
+                        ?? $data['txnStatus']
+                        ?? $data['status']
+                        ?? ''
+                    ));
+
+                    $isExplicitSuccess = in_array($statusVal, ['success', 'successful', 'paid', 'completed'], true);
+                    $isDepositRecord = $code === '00'
+                        && $statusVal === ''
+                        && (($data['txnRef'] ?? null) === $txnRef || ($data['paymentRef'] ?? null) === $txnRef || ! empty($data['amount']));
+
+                    if ($isExplicitSuccess || $isDepositRecord) {
+                        return [
+                            'ok' => true,
+                            'gateway_reference' => (string) ($data['paymentRef'] ?? $data['txnRef'] ?? $txnRef),
+                            'data' => $data,
+                        ];
+                    }
+
+                    if ($statusVal !== '') {
+                        $lastMessage = "Gateway status: {$statusVal}";
+                        continue;
+                    }
+                }
+
+                $lastMessage = $json['description'] ?? $json['message'] ?? $lastMessage;
             } catch (\Throwable $e) {
                 Log::error('ZainPay verify exception', [
                     'endpoint' => $endpoint,
@@ -232,7 +251,7 @@ class PaymentGatewayService
 
         return [
             'ok' => false,
-            'message' => $lastMessage,
+            'message' => $lastMessage . " (Mode: {$mode})",
         ];
     }
 }

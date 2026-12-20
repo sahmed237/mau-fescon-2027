@@ -131,6 +131,10 @@ class ConferenceWorkflowTest extends TestCase
             'https://api.zainpay.ng/virtual-account/wallet/deposit/verify/v2/*' => Http::sequence()
                 ->push(['code' => '00', 'data' => ['paymentStatus' => 'pending']], 200)
                 ->push(['code' => '00', 'data' => ['paymentStatus' => 'success', 'txnRef' => 'ZP-123']], 200),
+            'https://api.zainpay.ng/virtual-account/dynamic/deposit/status/*' => Http::response([
+                'code' => '00',
+                'data' => ['paymentStatus' => 'pending'],
+            ], 200),
             'https://api.zainpay.ng/virtual-account/wallet/transaction/verify/*' => Http::response([
                 'code' => '00',
                 'data' => ['paymentStatus' => 'pending'],
