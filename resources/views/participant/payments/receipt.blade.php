@@ -220,7 +220,7 @@
         <div class="r-label">Transaction Details</div>
         <div class="r-muted"><strong>Payment Method:</strong> {{ $payment->gatewayLabel() }}</div>
         @if($payment->gateway_reference)
-          <div class="r-muted"><strong>Gateway Ref:</strong> <span style="font-family:ui-monospace,monospace;">{{ $payment->gateway_reference }}</span></div>
+          <div class="r-muted"><strong>Ref:</strong> <span style="font-family:ui-monospace,monospace;">{{ $payment->gateway_reference }}</span></div>
         @endif
         <div class="r-muted"><strong>Date Confirmed:</strong> {{ $payment->paid_at?->format('d M Y, h:i A') }}</div>
         <div class="r-muted"><strong>Category:</strong> {{ $user->categoryInfo()['label'] }}</div>
