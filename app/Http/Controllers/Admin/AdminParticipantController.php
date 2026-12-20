@@ -56,7 +56,7 @@ class AdminParticipantController extends Controller
 
         return view('admin.participants.index', [
             'participants' => $query->paginate(15)->withQueryString(),
-            'categories' => User::CATEGORIES,
+            'categories' => User::categoryMap(false),
             'stats' => $stats,
         ]);
     }
@@ -68,7 +68,7 @@ class AdminParticipantController extends Controller
             'email' => ['required', 'email', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:40'],
             'affiliation' => ['nullable', 'string', 'max:200'],
-            'participant_category' => ['required', Rule::in(array_keys(User::CATEGORIES))],
+            'participant_category' => ['required', Rule::in(array_keys(User::categoryMap(false)))],
             'password' => ['required', 'string', 'min:8'],
         ]);
 
@@ -92,7 +92,7 @@ class AdminParticipantController extends Controller
     public function update(Request $request, User $participant): RedirectResponse
     {
         $validated = $request->validate([
-            'participant_category' => ['required', Rule::in(array_keys(User::CATEGORIES))],
+            'participant_category' => ['required', Rule::in(array_keys(User::categoryMap(false)))],
             'is_active' => ['required', 'boolean'],
             'verify_email' => ['nullable', 'boolean'],
         ]);

@@ -97,9 +97,18 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role ? $this->role->hasPermission($permission) : false;
     }
 
+    public static function categoryMap(bool $onlyActive = false): array
+    {
+        return $onlyActive ? ParticipantCategory::activeMap() : ParticipantCategory::allMap();
+    }
+
     public function categoryInfo(): array
     {
-        return self::CATEGORIES[$this->participant_category] ?? self::CATEGORIES['local'];
+        $map = self::categoryMap(false);
+
+        return $map[$this->participant_category]
+            ?? reset($map)
+            ?? self::CATEGORIES['local'];
     }
 
     public function hasApprovedAbstract(): bool

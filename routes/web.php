@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAbstractController;
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminEmailTemplateController;
 use App\Http\Controllers\Admin\AdminParticipantController;
@@ -143,8 +144,13 @@ Route::middleware('auth')->group(function () {
                 Route::delete('/roles/{role}', [AdminRoleController::class, 'destroy'])->name('roles.destroy');
             });
 
-            // Settings (Theme, SMTP, Paystack, ZainPay, Bank)
+            // Settings & Participant Categories (Theme, SMTP, Gateways, Fees)
             Route::middleware('permission:manage_settings')->group(function () {
+                Route::get('/categories', [AdminCategoryController::class, 'index'])->name('categories.index');
+                Route::post('/categories', [AdminCategoryController::class, 'store'])->name('categories.store');
+                Route::put('/categories/{category}', [AdminCategoryController::class, 'update'])->name('categories.update');
+                Route::delete('/categories/{category}', [AdminCategoryController::class, 'destroy'])->name('categories.destroy');
+
                 Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
                 Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
                 Route::post('/settings/test-email', [AdminSettingController::class, 'sendTestEmail'])->name('settings.test-email');

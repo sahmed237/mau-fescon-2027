@@ -93,6 +93,10 @@
         @endif
 
         @if(auth()->user()->hasPermission('manage_settings'))
+          <a href="{{ route('admin.categories.index') }}" class="{{ request()->routeIs('admin.categories.*') ? 'active' : '' }}" title="Categories & Fees">
+            <i data-lucide="tags"></i>
+            <span>Categories &amp; Fees</span>
+          </a>
           <a href="{{ route('admin.settings.index') }}" class="{{ request()->routeIs('admin.settings.*') ? 'active' : '' }}" title="Settings">
             <i data-lucide="settings"></i>
             <span>Settings</span>

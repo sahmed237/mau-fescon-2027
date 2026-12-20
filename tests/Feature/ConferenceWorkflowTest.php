@@ -217,6 +217,20 @@ class ConferenceWorkflowTest extends TestCase
         // Admin modules accessible
         $this->actingAs($admin)->get('/admin/participants')->assertOk();
         $this->actingAs($admin)->get('/admin/users')->assertOk();
+        $this->actingAs($admin)->get('/admin/categories')->assertOk()->assertSee('Local Participant');
+
+        // Admin creates a new participant category & fee dynamically -> appears on landing & signup
+        $this->actingAs($admin)->post('/admin/categories', [
+            'label' => 'Early Bird Scholar',
+            'badge' => 'Promo',
+            'currency' => 'NGN',
+            'amount' => 25000,
+            'description' => 'Discounted early registration.',
+        ])->assertRedirect();
+
+        $this->get('/')->assertSee('Early Bird Scholar')->assertSee('25,000');
+        auth()->logout();
+        $this->get('/register')->assertOk()->assertSee('Early Bird Scholar');
         $this->actingAs($admin)->get('/admin/roles')->assertOk();
         $this->actingAs($admin)->get('/admin/settings')->assertOk();
         $this->actingAs($admin)->get('/admin/email-templates')->assertOk();

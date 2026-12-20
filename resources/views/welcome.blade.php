@@ -461,10 +461,23 @@
         </div>
 
         <div class="fees-grid">
-          <article class="fee-card fee-featured"><span class="fee-tag">Standard</span><h3>Local Participants</h3><p class="fee-price">₦30,000</p><p class="fee-desc">Academics, researchers, professionals, policymakers, and practitioners within Nigeria.</p></article>
-          <article class="fee-card"><span class="fee-tag">Academic</span><h3>Students (Local)</h3><p class="fee-price">₦15,000</p><p class="fee-desc">Undergraduate and postgraduate students with valid student ID.</p></article>
-          <article class="fee-card"><span class="fee-tag">Global</span><h3>International Participants</h3><p class="fee-price">US$100</p><p class="fee-desc">International scholars and development partners attending from outside Nigeria.</p></article>
-          <article class="fee-card"><span class="fee-tag">Guest</span><h3>Accompanying Persons</h3><p class="fee-price">₦20,000</p><p class="fee-desc">Guests accompanying registered conference participants.</p></article>
+          @php
+            $publicCategories = \App\Models\ParticipantCategory::allActive();
+          @endphp
+          @forelse($publicCategories as $cat)
+            <article class="fee-card {{ $cat->is_featured ? 'fee-featured' : '' }}">
+              @if($cat->badge)
+                <span class="fee-tag">{{ $cat->badge }}</span>
+              @endif
+              <h3>{{ $cat->label }}</h3>
+              <p class="fee-price">{{ $cat->symbol }}{{ number_format($cat->amount) }}</p>
+              @if($cat->description)
+                <p class="fee-desc">{{ $cat->description }}</p>
+              @endif
+            </article>
+          @empty
+            <article class="fee-card fee-featured"><span class="fee-tag">Standard</span><h3>Local Participants</h3><p class="fee-price">₦30,000</p><p class="fee-desc">Academics, researchers, professionals, policymakers, and practitioners within Nigeria.</p></article>
+          @endforelse
         </div>
 
         <div class="payment-card">

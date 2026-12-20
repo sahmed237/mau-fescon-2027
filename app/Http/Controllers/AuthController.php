@@ -59,18 +59,20 @@ class AuthController extends Controller
     public function showRegister(): View
     {
         return view('auth.register', [
-            'categories' => User::CATEGORIES,
+            'categories' => User::categoryMap(true),
         ]);
     }
 
     public function register(Request $request): RedirectResponse
     {
+        $allowedCategories = array_keys(User::categoryMap(true));
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:40'],
             'affiliation' => ['required', 'string', 'max:200'],
-            'participant_category' => ['required', Rule::in(array_keys(User::CATEGORIES))],
+            'participant_category' => ['required', Rule::in($allowedCategories)],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
