@@ -19,11 +19,10 @@
     color: #ffffff;
     padding: 30px 34px;
     border-bottom: 5px solid var(--brand-accent);
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 20px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 24px;
   }
   .receipt-org {
     font-size: 0.74rem;
@@ -45,7 +44,11 @@
     color: rgba(255, 255, 255, 0.78);
   }
   .receipt-stamp {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
     text-align: right;
+    white-space: nowrap;
   }
   .paid-pill {
     display: inline-flex;
@@ -164,8 +167,9 @@
   }
   @media (max-width: 640px) {
     .receipt-top, .receipt-body { padding: 22px 18px; }
+    .receipt-top { grid-template-columns: 1fr; gap: 16px; }
     .receipt-meta-grid { grid-template-columns: 1fr; }
-    .receipt-stamp { text-align: left; }
+    .receipt-stamp { align-items: flex-start; text-align: left; }
   }
   @media print {
     body { background: #ffffff !important; }
