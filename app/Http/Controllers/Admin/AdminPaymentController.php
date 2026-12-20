@@ -31,6 +31,10 @@ class AdminPaymentController extends Controller
 
     public function verify(Request $request, Payment $payment): RedirectResponse
     {
+        if ($payment->gateway !== 'bank_transfer') {
+            return back()->with('error', 'Only offline bank transfer payments can be manually approved or rejected.');
+        }
+
         $validated = $request->validate([
             'action' => ['required', 'in:approve,reject'],
             'notes' => ['nullable', 'string', 'max:500'],

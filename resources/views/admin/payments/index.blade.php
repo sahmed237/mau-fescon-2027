@@ -59,7 +59,7 @@
               @if($pay->proof_path)
                 <a href="{{ route('admin.payments.proof', $pay) }}" class="btn btn-outline btn-sm">Receipt</a>
               @endif
-              @if($pay->status !== 'paid')
+              @if($pay->gateway === 'bank_transfer' && $pay->status !== 'paid')
                 <form method="POST" action="{{ route('admin.payments.verify', $pay) }}" style="display:inline;">
                   @csrf
                   <input type="hidden" name="action" value="approve" />
@@ -70,8 +70,10 @@
                   <input type="hidden" name="action" value="reject" />
                   <button type="submit" class="btn btn-danger btn-sm">Reject</button>
                 </form>
-              @else
+              @elseif($pay->status === 'paid')
                 <span style="font-size:0.8rem;color:var(--ink-500);">{{ $pay->paid_at?->format('d M Y') }}</span>
+              @else
+                <span style="font-size:0.8rem;color:var(--ink-500);">Gateway Verified Only</span>
               @endif
             </td>
           </tr>
